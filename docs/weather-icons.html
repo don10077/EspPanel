@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Погодные значки панели — варианты</title>
+<style>
+  :root{
+    --bg:#10131A; --card:#1E2430; --card2:#2A3040; --muted:#A8B1C4; --dim:#8791A5;
+    --ink:#FFFFFF; --rec:#2FBF60; --accent:#2F6FDE;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:28px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:18px;margin:34px 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;
+          background:rgba(47,191,96,.15);color:var(--rec)}
+  h2 .tag.opt{background:rgba(168,177,196,.14);color:var(--muted)}
+  p.lead{color:var(--muted);max-width:900px;margin:0 0 8px}
+  .grid{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}
+  .card{width:150px;background:var(--card);border-radius:16px;padding:14px 10px 10px;
+        text-align:center;border:1px solid transparent}
+  .card.rec{border-color:rgba(47,191,96,.45)}
+  .card svg{width:76px;height:76px;display:block;margin:0 auto 8px}
+  .card .name{font-weight:600;font-size:15px}
+  .card .st{display:inline-block;margin-top:3px;font:12px/1 ui-monospace,Consolas,monospace;
+            color:var(--dim);background:var(--card2);padding:3px 7px;border-radius:7px}
+  .sizebar{display:flex;align-items:flex-end;gap:24px;margin-top:14px;
+           background:var(--card);border-radius:16px;padding:16px 20px}
+  .sizebar .s{text-align:center;color:var(--dim);font-size:12px}
+  .sizebar svg{display:block}
+  .note{background:var(--card);border-left:3px solid var(--accent);border-radius:10px;
+        padding:12px 16px;margin-top:24px;color:var(--muted);max-width:900px}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;color:var(--muted);font-size:14px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  code{background:var(--card2);padding:1px 6px;border-radius:6px;font-size:13px}
+</style>
+</head>
+<body>
+
+<h1>Погодные значки на дайяле — цветные варианты</h1>
+<p class="lead">Значки собраны из простых элементов (солнце, луна, облако, капля, снежинка,
+молния, ветер). Такое можно нарисовать средствами LVGL без картинок и внешних инструментов —
+полноцветно. Ниже — <b>что показывать для каждого состояния HA</b> и что я предлагаю оставить.</p>
+
+<div class="legend">
+  <span><i style="background:#F2B01E"></i>солнце</span>
+  <span><i style="background:#E6E2C8"></i>луна</span>
+  <span><i style="background:#C7CFDB"></i>облако</span>
+  <span><i style="background:#9AA6B6"></i>тень облака</span>
+  <span><i style="background:#4FA3F0"></i>дождь</span>
+  <span><i style="background:#EAF4FF"></i>снег</span>
+  <span><i style="background:#F5C518"></i>молния</span>
+  <span><i style="background:#A8B1C4"></i>туман / ветер</span>
+  <span><i style="background:#BFE0FF"></i>град</span>
+</div>
+
+<!-- ─────────────  ОПРЕДЕЛЕНИЯ ЭЛЕМЕНТОВ  ───────────── -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="sun">
+    <circle cx="50" cy="50" r="17" fill="#F2B01E"/>
+    <g stroke="#F2B01E" stroke-width="4.5" stroke-linecap="round">
+      <line x1="50" y1="19" x2="50" y2="27"/>
+      <line x1="50" y1="73" x2="50" y2="81"/>
+      <line x1="19" y1="50" x2="27" y2="50"/>
+      <line x1="73" y1="50" x2="81" y2="50"/>
+      <line x1="28" y1="28" x2="34" y2="34"/>
+      <line x1="66" y1="66" x2="72" y2="72"/>
+      <line x1="72" y1="28" x2="66" y2="34"/>
+      <line x1="34" y1="66" x2="28" y2="72"/>
+    </g>
+  </g>
+
+  <g id="moon">
+    <path fill="#E6E2C8" fill-rule="evenodd"
+      d="M27,52 a23,23 0 1,0 46,0 a23,23 0 1,0 -46,0
+         M45,42 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0"/>
+  </g>
+
+  <!-- облако: снизу тень, сверху свет -->
+  <g id="cloud">
+    <g fill="#9AA6B6">
+      <circle cx="50" cy="55" r="18"/><circle cx="31" cy="63" r="13"/>
+      <circle cx="69" cy="63" r="13"/><rect x="26" y="59" width="48" height="17" rx="8.5"/>
+    </g>
+    <g fill="#C7CFDB">
+      <circle cx="50" cy="51" r="18"/><circle cx="31" cy="59" r="13"/>
+      <circle cx="69" cy="59" r="13"/><rect x="26" y="55" width="48" height="17" rx="8.5"/>
+    </g>
+  </g>
+  <g id="cloud-dark">
+    <g fill="#79879A">
+      <circle cx="50" cy="55" r="18"/><circle cx="31" cy="63" r="13"/>
+      <circle cx="69" cy="63" r="13"/><rect x="26" y="59" width="48" height="17" rx="8.5"/>
+    </g>
+    <g fill="#A9B6C6">
+      <circle cx="50" cy="51" r="18"/><circle cx="31" cy="59" r="13"/>
+      <circle cx="69" cy="59" r="13"/><rect x="26" y="55" width="48" height="17" rx="8.5"/>
+    </g>
+  </g>
+  <g id="cloud-mute">
+    <g fill="#566074">
+      <circle cx="50" cy="55" r="18"/><circle cx="31" cy="63" r="13"/>
+      <circle cx="69" cy="63" r="13"/><rect x="26" y="59" width="48" height="17" rx="8.5"/>
+    </g>
+    <g fill="#697487">
+      <circle cx="50" cy="51" r="18"/><circle cx="31" cy="59" r="13"/>
+      <circle cx="69" cy="59" r="13"/><rect x="26" y="55" width="48" height="17" rx="8.5"/>
+    </g>
+  </g>
+
+  <g id="drop"><path d="M50 28 C50 28 64 47 64 56 a14 14 0 0 1 -28 0 C36 47 50 28 50 28 Z" fill="#4FA3F0"/></g>
+  <g id="flake" stroke="#EAF4FF" stroke-width="4" stroke-linecap="round">
+    <line x1="50" y1="30" x2="50" y2="70"/>
+    <line x1="33" y1="40" x2="67" y2="60"/>
+    <line x1="67" y1="40" x2="33" y2="60"/>
+  </g>
+  <g id="ball"><circle cx="50" cy="50" r="6" fill="#BFE0FF"/></g>
+  <g id="fog" stroke="#A8B1C4" stroke-width="6" stroke-linecap="round">
+    <line x1="20" y1="34" x2="80" y2="34"/>
+    <line x1="30" y1="50" x2="88" y2="50"/>
+    <line x1="18" y1="66" x2="74" y2="66"/>
+  </g>
+  <g id="wind" stroke="#A8B1C4" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M18 40 h34 a7 7 0 1 0 -7 -7"/>
+    <path d="M22 58 h40 a7 7 0 1 1 -7 7"/>
+    <path d="M28 74 h18"/>
+  </g>
+</defs></svg>
+
+<!-- ─────────────  РЕКОМЕНДУЮ ОСТАВИТЬ  ───────────── -->
+<h2>Рекомендую оставить <span class="tag">частые состояния</span></h2>
+<p class="lead">Это 8 частых; остальные состояния показываем одним из них.</p>
+<div class="grid">
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <use href="#sun"/></svg>
+    <div class="name">Ясно</div><span class="st">sunny</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <g transform="translate(2,-2) scale(0.64)"><use href="#sun"/></g>
+    <g transform="translate(10,3) scale(0.8)"><use href="#cloud"/></g></svg>
+    <div class="name">Переменно</div><span class="st">partlycloudy</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <use href="#cloud"/></svg>
+    <div class="name">Облачно</div><span class="st">cloudy</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <g transform="translate(6,-14) scale(0.86)"><use href="#cloud"/></g>
+    <g transform="translate(4,46) scale(0.42)"><use href="#drop"/></g>
+    <g transform="translate(24,50) scale(0.42)"><use href="#drop"/></g>
+    <g transform="translate(44,46) scale(0.42)"><use href="#drop"/></g></svg>
+    <div class="name">Дождь</div><span class="st">rainy</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <g transform="translate(6,-14) scale(0.86)"><use href="#cloud"/></g>
+    <g transform="translate(6,46) scale(0.36)"><use href="#flake"/></g>
+    <g transform="translate(28,50) scale(0.36)"><use href="#flake"/></g>
+    <g transform="translate(50,46) scale(0.36)"><use href="#flake"/></g></svg>
+    <div class="name">Снег</div><span class="st">snowy</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <g transform="translate(6,-14) scale(0.86)"><use href="#cloud"/></g>
+    <g transform="translate(10,48) scale(0.36)"><use href="#drop"/></g>
+    <g transform="translate(34,48) scale(0.36)"><use href="#flake"/></g>
+    <g transform="translate(56,46) scale(0.32)"><use href="#flake"/></g></svg>
+    <div class="name">Дождь со снегом</div><span class="st">snowy-rainy</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <use href="#fog"/></svg>
+    <div class="name">Туман</div><span class="st">fog</span></figure>
+
+  <figure class="card rec"><svg viewBox="0 0 100 100">
+    <use href="#wind"/></svg>
+    <div class="name">Ветер</div><span class="st">windy</span></figure>
+
+</div>
+
+<!-- ─────────────  ОСТАЛЬНЫЕ  ───────────── -->
+<h2>Остальные состояния <span class="tag opt">показывать как ближайшее</span></h2>
+<p class="lead">Можно нарисовать, но они редки. Значок справа — как я предлагаю их отображать.</p>
+<div class="grid">
+
+  <figure class="card"><svg viewBox="0 0 100 100">
+    <use href="#moon"/></svg>
+    <div class="name">Ясно, ночь</div><span class="st">clear-night</span></figure>
+
+  <figure class="card"><svg viewBox="0 0 100 100">
+    <g transform="translate(2,-2) scale(0.6)"><use href="#moon"/></g>
+    <g transform="translate(10,3) scale(0.8)"><use href="#cloud"/></g></svg>
+    <div class="name">Переменно, ночь</div><span class="st">partlycloudy</span></figure>
+
+  <figure class="card"><svg viewBox="0 0 100 100">
+    <g transform="translate(6,-14) scale(0.86)"><use href="#cloud"/></g>
+    <g transform="translate(-4,40) scale(1.0)"><use href="#ball"/></g>
+    <g transform="translate(14,50) scale(1.2)"><use href="#ball"/></g>
+    <g transform="translate(34,42) scale(1.0)"><use href="#ball"/></g></svg>
+    <div class="name">Град</div><span class="st">hail</span></figure>
+
+  <figure class="card"><svg viewBox="0 0 100 100">
+    <g transform="translate(0,-14) scale(0.58)"><use href="#sun"/></g>
+    <g transform="translate(0,18) scale(0.8)"><use href="#wind"/></g></svg>
+    <div class="name">Ветер, переменно</div><span class="st">windy-variant</span></figure>
+
+  <figure class="card"><svg viewBox="0 0 100 100">
+    <g transform="translate(6,-16) scale(0.8)"><use href="#cloud-dark"/></g>
+    <circle cx="76" cy="32" r="16" fill="#C62828"/>
+    <text x="76" y="40" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">!</text></svg>
+    <div class="name">Опасно</div><span class="st">exceptional</span></figure>
+
+  <figure class="card"><svg viewBox="0 0 100 100">
+    <use href="#cloud-mute"/></svg>
+    <div class="name">Нет данных</div><span class="st">— / sensor</span></figure>
+
+</div>
+
+<!-- ─────────────  РАЗМЕР  ───────────── -->
+<h2>Размер на панели</h2>
+<div class="sizebar">
+  <div class="s"><svg width="40" height="40" viewBox="0 0 100 100">
+    <g transform="translate(2,-2) scale(0.64)"><use href="#sun"/></g>
+    <g transform="translate(10,3) scale(0.8)"><use href="#cloud"/></g></svg>40</div>
+  <div class="s"><svg width="48" height="48" viewBox="0 0 100 100">
+    <g transform="translate(2,-2) scale(0.64)"><use href="#sun"/></g>
+    <g transform="translate(10,3) scale(0.8)"><use href="#cloud"/></g></svg>48</div>
+  <div class="s"><svg width="56" height="56" viewBox="0 0 100 100">
+    <g transform="translate(2,-2) scale(0.64)"><use href="#sun"/></g>
+    <g transform="translate(10,3) scale(0.8)"><use href="#cloud"/></g></svg>56</div>
+  <div class="s"><svg width="64" height="64" viewBox="0 0 100 100">
+    <g transform="translate(2,-2) scale(0.64)"><use href="#sun"/></g>
+    <g transform="translate(10,3) scale(0.8)"><use href="#cloud"/></g></svg>64</div>
+</div>
+
+<div class="note">
+  <b>Предложение по умолчанию.</b> Оставить 8: солнце, переменно, облачно, дождь, снег,
+  дождь со снегом, туман, ветер. Редкие состояния показывать ближайшим по смыслу:
+  <code>pouring→дождь</code>, <code>lightning</code>/<code>lightning-rainy→дождь</code>,
+  <code>hail→снег</code>, <code>windy-variant→ветер</code>,
+  <code>clear-night→луна</code> (если решим поддержать ночь).
+  Для датчика температуры (не <code>weather.*</code>) — нейтральное облако + цифра.
+  Размер значка предлагаю <b>48 px</b> (места на дайяле хватает).
+</div>
+
+</body>
+</html>

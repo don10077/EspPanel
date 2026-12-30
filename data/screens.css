@@ -1,0 +1,386 @@
+/* screens.css — вкладка «Экраны».
+ *
+ * Повторяет устройство: лента экранов → превью 480×480 → инспектор выбранного
+ * элемента. Отрисовка превью (.scr и вложенное) взята из docs/ui-mockup-v2.html
+ * (макетu экранов панели), координаты элементов — как в Ui*.cpp.
+ *
+ * Токены и каркас — из nw-base.css. Классы, которые есть в nw-base (.panel,
+ * .stat, .card, .field, .seg), здесь не переопределяются глобально: правила
+ * привязаны к .screens/.insp/.toprow, чтобы не задеть «Настройки» и термостат.
+ */
+
+/* ===== Каркас вкладки ===== */
+#v_screens{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+.toprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.toprow .stat{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);margin:0}
+.toprow .stat b{color:var(--ink);font-family:var(--mono)}
+.toprow .stat.bad b{color:var(--danger)}
+#scDirty{display:none;font-size:12px;font-weight:700;color:var(--warn)}
+#scDirty.on{display:inline}
+
+.screens{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr) 360px;gap:12px}
+.screens>.panel{padding:14px;min-height:0;display:flex;flex-direction:column}
+
+/* ===== Лента экранов ===== */
+.sc-strip .list{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;min-height:0}
+.sc-grp{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-3);margin:12px 2px 4px}
+.sc-grp:first-child{margin-top:0}
+.sc-sitem{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);text-align:left;width:100%;cursor:pointer}
+.sc-sitem:hover{border-color:var(--line-strong)}
+.sc-sitem.on{border-color:var(--acc);background:var(--acc-soft)}
+.sc-sitem .ico{width:30px;height:30px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;flex-shrink:0;color:var(--ink-2)}
+.sc-sitem .ico svg{width:17px;height:17px}
+.sc-sitem .t{flex:1;min-width:0;overflow:hidden}
+.sc-sitem .n{font-weight:700;font-size:13.5px;display:flex;gap:6px;align-items:center}
+.sc-sitem .s{display:block;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-sitem .star{color:var(--warn);font-size:12px}
+.sc-sitem .bad{width:8px;height:8px;border-radius:50%;background:var(--danger);flex-shrink:0}
+.sc-sitem .drag{color:var(--ink-3);cursor:grab;font-size:14px;letter-spacing:-2px}
+.sc-sitem.dragover{border-style:dashed;border-color:var(--acc)}
+.sc-addrow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.sc-addrow .btn{flex:1}
+
+/* ===== Превью экрана панели ===== */
+.sc-stage{align-items:center;overflow:hidden}
+.sc-stage .bar{width:100%;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sc-stage .bar .ttl{font-weight:800;font-size:15px}
+.sc-stage .bar .sub{font-size:12px;color:var(--ink-3)}
+.sc-fit{flex:1;min-height:0;width:100%;display:grid;place-items:center;position:relative}
+.sc-bezel{background:#0b0d10;border-radius:22px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.06)}
+.sc-scrwrap{overflow:hidden;border-radius:4px}
+.sc-hint{font-size:12px;color:var(--ink-3);margin-top:10px;text-align:center}
+
+/* Экран 480×480 — вид как на устройстве (docs/ui-mockup-v2.html, UiTheme.h) */
+.scr{width:480px;height:480px;background:#10131A;color:#fff;position:relative;transform-origin:0 0;
+     font-family:var(--sans);overflow:hidden;display:flex;flex-direction:column}
+.scr .z{position:absolute;border-radius:12px;outline:2px solid transparent;outline-offset:2px;cursor:pointer;
+        transition:outline-color .12s;z-index:5}
+.scr .z:hover{outline-color:rgba(91,133,236,.55)}
+.scr .z.sel{outline-color:#5b85ec;box-shadow:0 0 0 6px rgba(91,133,236,.18)}
+.scr .z.err::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;
+        background:#E04040;box-shadow:0 0 6px rgba(224,64,64,.7)}
+.scr .ok{color:#2FBF60}.scr .wrn{color:#E08A00}.scr .dng{color:#E04040}.scr .mut{color:#8791A5}.scr .muted{color:#A8B1C4}
+.scr .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scr .i.f{fill:currentColor;stroke:none}
+
+/* шапка 56px */
+.scr .hd{height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;position:absolute;left:0;right:0;top:0;z-index:5}
+.scr .hd .st{width:68px;display:flex;gap:6px;align-items:center}
+.scr .hd .st .i{width:20px;height:20px}
+.scr .shb{width:36px;height:36px;border-radius:11px;background:#1E2430;display:flex;align-items:center;justify-content:center;flex:none}
+.scr .shb .i{width:22px;height:22px}
+.scr .sw{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.scr .sw .n{flex:1;font-size:14px;color:#8791A5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr .sw .n:first-child{text-align:right}.scr .sw .n:last-child{text-align:left}
+.scr .sw .c{flex:0 0 auto;background:#1E2430;border-radius:12px;padding:8px 18px;font-size:17px;font-weight:600}
+.scr .tm{width:84px;text-align:right;font-size:24px;font-weight:600;line-height:1}
+.scr .tm small{display:block;font-size:12px;font-weight:400;color:#8791A5;margin-top:3px}
+.scr .back{width:44px;height:44px;border-radius:12px;background:#1E2430;border:none;color:#fff;font-size:26px;line-height:1;display:grid;place-items:center}
+.scr .back .i{width:22px;height:22px}
+.scr .ttl{flex:1;font-size:19px;font-weight:600}
+.scr .pill{height:30px;padding:0 12px;border-radius:15px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.scr .pill .i{width:16px;height:16px}
+.scr .pill.ok{background:#1C2B25;color:#2FBF60}
+.scr .pill.warnp{background:#2D2416;color:#E08A00}
+.scr .pill.badp{background:#3A1B1F;color:#E04040}
+.scr .pill.heatp{background:#2D2416;color:#E08A00}
+
+/* тело тайла: дайял / пылесос */
+.scr .body{flex:1;position:relative}
+.scr .dial{position:absolute;inset:0}
+.scr .ring{position:absolute;left:90px;top:0;width:300px;height:300px}
+.scr .ring svg{width:300px;height:300px;display:block}
+.scr .glow{position:absolute;left:130px;top:40px;width:220px;height:220px;border-radius:50%;opacity:0;
+        background:radial-gradient(circle,rgba(224,138,0,.26),transparent 70%);pointer-events:none}
+.scr .heat .glow{opacity:1}
+.scr .center{position:absolute;left:90px;top:0;width:300px;height:300px;display:flex;flex-direction:column;
+        align-items:center;justify-content:center;gap:3px}
+/* Огонёк над уставкой: место зарезервировано всегда, виден только при обогреве.
+   Высота равна блоку текущей температуры — тогда уставка стоит ровно в центре дуги. */
+.scr .demand{height:32px;display:flex;align-items:center;color:#E08A00;visibility:hidden}
+.scr .heat .demand{visibility:visible}
+.scr .demand .i{width:26px;height:26px}
+.scr .big{font-size:66px;font-weight:700;line-height:1;letter-spacing:-1px}
+.scr .big small{font-size:26px;font-weight:500;color:#A8B1C4;letter-spacing:0;margin-left:2px}
+.scr .sub{font-size:27px;font-weight:600;color:#A8B1C4;display:flex;align-items:center;gap:6px;margin-top:2px}
+.scr .sub .i{width:24px;height:24px}
+.scr .sub b{font-weight:700;color:#fff}
+.scr .side{position:absolute;top:62px;width:84px;display:flex;flex-direction:column;gap:20px;align-items:center;text-align:center}
+.scr .side.l{left:6px}.scr .side.r{right:6px}
+.scr .blk{display:flex;flex-direction:column;align-items:center;gap:1px}
+.scr .blk .i{width:32px;height:32px;color:#A8B1C4}
+.scr .blk .v{font-size:23px;font-weight:600;line-height:1.1}
+.scr .blk .wico{display:flex;align-items:center;justify-content:center;height:48px}
+.scr .blk .wico .wx{width:48px;height:48px}
+.scr .blk .t{font-size:13px;color:#8791A5}
+.scr .blk .s{font-size:13px;font-weight:600}
+.scr .blk.tap{background:#1E2430;border-radius:12px;padding:8px 4px;width:84px}
+/* Левая колонка крупнее (как UiDial.cpp): значения 28px, значок погоды 60px */
+.scr .side.l{gap:10px}
+.scr .side.l .blk .v{font-size:28px}
+.scr .side.l .blk .wico{height:60px}
+.scr .side.l .blk .wico .wx{width:60px;height:60px}
+.scr .pm{position:absolute;top:244px;width:56px;height:56px;border-radius:50%;border:none;background:#2A3040;color:#fff;
+        font-size:30px;display:flex;align-items:center;justify-content:center}
+.scr .pm.l{left:120px}.scr .pm.r{left:304px}
+.scr .modes{position:absolute;left:0;right:0;top:300px;height:64px;display:flex;align-items:center;justify-content:center}
+.scr .modes .seg{display:flex;background:#1E2430;border-radius:14px;padding:4px;gap:4px}
+.scr .modes .seg button{width:104px;height:48px;border:none;border-radius:11px;background:transparent;color:#A8B1C4;
+        font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+.scr .modes .seg button.on{background:#2F6FDE;color:#fff;font-weight:600}
+
+/* quick-панель 60px */
+.scr .quick{height:60px;flex:0 0 60px;display:flex;gap:8px;padding:6px 12px 8px}
+.scr .qc{flex:1;background:#1E2430;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;
+        color:#8791A5;font-size:14px;min-width:0;overflow:hidden}
+.scr .qc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr .qc.on{color:#E0B020;background:#2B2A1E}
+.scr .qc.vac{color:#2FBF60;background:#1C2B25}
+.scr .qc.pau{color:#E0B020;background:#2B2A1E}
+.scr .qc.na{background:transparent;border:1.5px dashed #2A3040;color:#4B5366}
+.scr .auton{margin:6px 12px 8px;flex:1;background:#2D2416;border-radius:14px;display:flex;align-items:center;gap:10px;
+        padding:0 8px 0 14px;color:#E08A00;font-size:13px}
+.scr .auton span{flex:1;color:#E8C48A}
+.scr .auton button{height:42px;padding:0 16px;border:none;border-radius:11px;background:#2A3040;color:#fff;font-size:14px}
+
+/* пылесос */
+.scr .vtop{display:flex;align-items:center;gap:20px;padding:10px 16px 0}
+.scr .vring{position:relative;width:120px;height:120px;flex:0 0 120px}
+.scr .vring>svg{position:absolute;inset:0;width:120px;height:120px}
+.scr .vring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.scr .vring .pct{font-size:28px;letter-spacing:-.5px;font-weight:700;line-height:1}
+.scr .vring .i{width:18px;height:18px;margin-top:3px}
+.scr .vinfo{display:flex;flex-direction:column;gap:5px}
+.scr .vst{font-size:20px;font-weight:700;display:flex;align-items:center;gap:9px}
+.scr .vst .dot{width:10px;height:10px;border-radius:50%;background:#2FBF60;flex:none}
+.scr .vst .dot.yel{background:#E0B020}
+.scr .vsub{font-size:14px;color:#A8B1C4}
+.scr .vchips{display:flex;gap:8px;margin-top:2px}
+.scr .vchips span{background:#1E2430;border-radius:10px;padding:5px 10px;font-size:13px;color:#A8B1C4;display:flex;gap:5px;align-items:center}
+.scr .vchips .i{width:15px;height:15px}
+.scr .rg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 16px 0}
+.scr .rc{height:56px;border-radius:12px;background:#1E2430;border:2px solid transparent;color:#A8B1C4;font-size:14px;
+        display:flex;align-items:center;justify-content:center;gap:5px}
+.scr .rc .i{width:16px;height:16px}
+.scr .rc.sel{border-color:#2F6FDE;background:#1B2745;color:#fff}
+.scr .rc.act{border-color:#2FBF60;background:#1C2B25;color:#fff}
+.scr .rc.done{color:#8791A5}
+.scr .rc.all{color:#2F6FDE}
+.scr .rc.lock{opacity:.85}
+.scr .vb{display:flex;gap:10px;padding:12px 16px 0}
+.scr .vb button{flex:1;height:56px;border:none;border-radius:14px;background:#1E2430;color:#fff;font-size:15px;
+        display:flex;align-items:center;justify-content:center;gap:8px}
+.scr .vb button .i{width:20px;height:20px}
+.scr .vb .stop{color:#E04040}.scr .vb .dock{color:#2FBF60}.scr .vb .go{background:#2F6FDE;font-weight:600;flex:2}
+.scr .vb .pa{color:#E0B020}.scr .vb .dis{opacity:.35}
+
+/* окна: Безопасность / Отопление */
+.scr .sf{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.scr .cx{background:#1E2430;border-radius:16px;padding:12px}
+.scr .cx .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.scr .cx h3{font-size:13px;letter-spacing:.1em;color:#8791A5;font-weight:600}
+.scr .cx .h button{height:36px;padding:0 14px;border:none;border-radius:10px;background:#2A3040;color:#fff;font-size:13px}
+.scr .vrow{display:flex;gap:8px;margin-bottom:8px}
+.scr .valve{flex:1;height:52px;border-radius:12px;background:#2A3040;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:15px}
+.scr .valve .i{width:20px;height:20px;color:#A8B1C4}
+.scr .valve b{margin-left:auto;font-size:13px;font-weight:600;color:#2FBF60}
+.scr .valve.closed b{color:#E08A00}
+.scr .zg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.scr .zn{height:40px;border-radius:10px;background:#171C27;display:flex;align-items:center;gap:7px;padding:0 10px;font-size:14px;color:#A8B1C4}
+.scr .zn i{width:9px;height:9px;border-radius:50%;background:#2FBF60;flex:none}
+.scr .zn.off i{background:#8791A5}.scr .zn.bad{background:#3A1B1F;color:#fff}.scr .zn.bad i{background:#E04040}
+.scr .zn small{margin-left:auto;font-size:12px;color:#8791A5}
+.scr .air{display:flex;gap:8px}
+.scr .at{flex:1;height:62px;border-radius:12px;background:#171C27;display:flex;flex-direction:column;justify-content:center;padding:0 14px}
+.scr .at .n{font-size:13px;color:#8791A5}.scr .at .v{font-size:21px;font-weight:700;color:#2FBF60}
+.scr .at .v small{font-size:13px;font-weight:400;color:#A8B1C4;margin-left:3px}
+.scr .at.bad{background:#3A1B1F}.scr .at.bad .v{color:#E04040}
+.scr .sfhint{text-align:center;font-size:13px;color:#8791A5;flex:none}
+.scr .holdbtn{position:relative;height:56px;border-radius:14px;background:#2A3040;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.scr .holdbtn i{position:absolute;left:0;top:0;bottom:0;background:#2F6FDE}
+.scr .holdbtn span{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.15;font-size:16px;font-weight:600}
+.scr .holdbtn small{font-size:13px;font-weight:400;color:#DCE6FF}
+.scr .rowx{display:flex;align-items:center;gap:10px;height:44px;font-size:16px}
+.scr .rowx .i{width:20px;height:20px;color:#A8B1C4}.scr .rowx span{flex:1}.scr .rowx b{font-size:15px;color:#A8B1C4;font-weight:600}
+.scr .zr{display:flex;align-items:center;gap:10px;height:40px;font-size:16px}
+.scr .zr .d{width:10px;height:10px;border-radius:50%;background:#3A4256;flex:none}.scr .zr .d.h{background:#E08A00}
+.scr .zr .nm{flex:1}.scr .zr .stt{font-size:13px;color:#8791A5;width:56px;text-align:right}.scr .zr .stt.h{color:#E08A00;font-weight:600}
+.scr .tg{width:46px;height:26px;border-radius:13px;background:#3A4256;position:relative;flex:none}
+.scr .tg i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.scr .tg.on{background:#2F6FDE}.scr .tg.on i{left:23px}
+
+/* шторка (UiShade.cpp: absolute-координаты, SHADE_H=452; строки-кнопки 40 px с шагом 48) */
+.scr .dimmer{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:6}
+.scr .shade{position:absolute;left:0;top:0;width:480px;height:452px;background:#171C27;border-radius:0 0 22px 22px;z-index:7;overflow:hidden}
+.scr .shade .grab{position:absolute;left:218px;top:14px;width:44px;height:5px;border-radius:3px;background:#3A4256}
+.scr .shade .r{position:absolute;left:16px;width:448px;background:#1E2430;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:12px}
+.scr .shade .r .tx{flex:1;min-width:0}.scr .shade .r .a{font-size:16px;font-weight:600}.scr .shade .r .b{font-size:13px;color:#A8B1C4}
+.scr .shade .r button{height:44px;padding:0 16px;border:none;border-radius:11px;background:#2A3040;color:#fff;font-size:14px;flex:none}
+.scr .slider{flex:1;height:12px;border-radius:6px;background:#232A38;position:relative;min-width:0}
+.scr .slider i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#2F6FDE}
+.scr .slider b{position:absolute;top:50%;width:28px;height:28px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+.scr .srow{position:absolute;left:16px;width:448px;display:flex;align-items:center;gap:12px;height:40px}
+.scr .srow .i{width:22px;height:22px;color:#A8B1C4;flex:none}
+.scr .srow .lb{flex:1;font-size:14px}
+.scr .srow button{height:40px;width:90px;border:none;border-radius:11px;background:#2A3040;color:#fff;font-size:14px;flex:none}
+.scr .tiles3{position:absolute;left:16px;width:448px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.scr .tile3{background:#1E2430;border-radius:14px;height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;color:#A8B1C4}
+.scr .tile3 .i{width:26px;height:26px;color:#fff}
+.scr .sfoot{position:absolute;left:0;width:480px;text-align:center;font-size:12px;color:#8791A5}
+
+/* окно «Погода» (UiWeatherScreen.cpp, docs/weather-screen.html)
+   секции: шапка 0–56, часы 56–182, график 182–300, неделя 300–480 */
+.scr .wxb{width:96px;display:flex;align-items:center;justify-content:flex-start;gap:4px;padding-left:8px;font-size:26px;color:#A8B1C4}
+.scr .wxb span{font-size:14px;color:#A8B1C4}
+.scr .wx-ttl{font-size:20px;font-weight:600;color:#fff}
+.scr .wx-room{font-size:20px;color:#8791A5}
+.scr .wx-cap{position:absolute;left:12px;font-size:20px;font-weight:600;color:#fff}
+.scr .wx-hcol{position:absolute;width:58px;height:92px}
+.scr .wx-h{position:absolute;left:0;top:0;width:58px;text-align:center;font-size:20px;line-height:1.2;color:#A8B1C4}
+.scr .wx-gi{position:absolute;left:10px;top:30px;width:38px;height:38px}
+.scr .wx-pp{position:absolute;left:3px;top:72px;width:52px;height:20px;border-radius:8px;background:#151B26;
+        display:flex;align-items:center;justify-content:center;gap:3px;font-size:14px;color:#CFE0F5}
+.scr .wx-pp svg{width:11px;height:14px;flex:none}
+.scr .wx-curve{position:absolute;left:8px;top:0;width:464px;height:116px}
+.scr .wx-sep{position:absolute;left:16px;top:0;width:448px;height:1px;background:#1A1F2B}
+.scr .wx-dcol{position:absolute;height:138px}
+.scr .wx-d{position:absolute;left:0;top:0;width:100%;text-align:center;font-size:20px;line-height:1.2;color:#A8B1C4}
+.scr .wx-d.first{color:#fff;font-weight:600}
+.scr .wx-di{position:absolute;left:50%;top:28px;width:44px;height:44px;margin-left:-22px}
+.scr .wx-hi{position:absolute;left:0;top:74px;width:100%;text-align:center;font-size:28px;line-height:1.15;font-weight:600;color:#fff}
+.scr .wx-lo{position:absolute;left:0;top:112px;width:100%;text-align:center;font-size:20px;line-height:1.2;color:#8791A5}
+
+/* ===== Инспектор ===== */
+.insp .body{flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.insp h3{font-size:16px;font-weight:800;letter-spacing:-.2px}
+.insp .lead{font-size:12.5px;color:var(--ink-3);line-height:1.45;margin-top:3px}
+.insp .field{display:flex;flex-direction:column;gap:5px;margin:0}
+.insp .field>label{font-size:12px;font-weight:700;color:var(--ink-2)}
+.insp .hint{font-size:11.5px;color:var(--ink-3)}
+.insp .inp,#pick .inp{height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:9px;background:var(--panel);width:100%;min-width:0}
+.insp .ent{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border:1px solid var(--line-strong);
+      border-radius:10px;background:var(--panel);text-align:left;width:100%;cursor:pointer}
+.insp .ent:hover{border-color:var(--acc)}
+.insp .ent .d{width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex-shrink:0}
+.insp .ent .d.on{background:var(--ok)}
+.insp .ent .d.na{background:var(--danger)}
+.insp .ent .tx{flex:1;min-width:0}
+.insp .ent .tx b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.insp .ent .tx code{display:block;font:11px var(--mono);color:var(--ink-3);background:none;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.insp .ent .st{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.insp .ent.empty .tx b{color:var(--ink-3);font-weight:500}
+.insp .ent.bad{border-color:var(--danger);background:var(--danger-soft)}
+.insp .icons{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.insp .icons button{border:1px solid var(--line);border-radius:9px;background:var(--panel);display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;color:var(--ink-2);cursor:pointer}
+.insp .icons button svg{width:22px;height:22px;fill:currentColor}
+.insp .icons button small{font-size:11px;line-height:1.1}
+.insp .icons button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.insp .radio{display:flex;gap:6px;flex-wrap:wrap}
+.insp .radio button{padding:6px 11px;border:1px solid var(--line-strong);border-radius:20px;background:var(--panel);font-size:12.5px;font-weight:600;cursor:pointer}
+.insp .radio button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.insp .lrow{display:flex;gap:6px;align-items:center}
+.insp .lrow .inp{flex:0 0 34%}
+.insp .lrow .ent{flex:1;min-width:0;min-height:38px;padding:3px 8px}
+.insp .lrow .x{width:28px;height:28px;border:0;background:transparent;color:var(--ink-3);border-radius:7px;flex-shrink:0;cursor:pointer}
+.insp .lrow .x:hover{color:var(--danger);background:var(--danger-soft)}
+.insp .card{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.insp .card .ct{font-size:11px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-3)}
+.insp .tgl{display:flex;align-items:center;gap:10px;font-size:13px}
+.insp .tgl input{width:16px;height:16px}
+.insp .note{font-size:12px;color:var(--ink-2);background:var(--acc-soft);border-radius:10px;padding:10px 12px;line-height:1.45}
+.insp .foot{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.insp .foot:empty{display:none}
+
+/* ===== Окно выбора сущности (#pick, каркас модалки — из nw-base) ===== */
+#pick .mhead input{flex:1;min-width:0;max-width:340px}
+#pickTtl{min-width:0;overflow:hidden}
+#pickTtl .pcur{display:block;font-size:12px;font-weight:400;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#pick .mbody{padding:14px 20px 16px;overflow:hidden}
+#pick .mfoot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--line);flex-shrink:0}
+.pdom{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.pdom button{padding:6px 11px;border:1px solid var(--line-strong);border-radius:20px;background:var(--panel);font-size:12.5px;font-weight:600;cursor:pointer}
+.pdom button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.plist{flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:2px}
+.pitem{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;border:0;background:transparent;text-align:left;width:100%;cursor:pointer}
+.pitem:hover{background:var(--acc-soft)}
+.pitem .d{width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex-shrink:0}
+.pitem .d.on{background:var(--ok)}.pitem .d.na{background:var(--danger)}
+.pitem .tx{flex:1;min-width:0}
+.pitem b{font-size:13.5px;display:block;font-weight:600}
+.pitem code{font:11px var(--mono);color:var(--ink-3);background:none;padding:0}
+.pitem .ar{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.pitem .st{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.pitem.used b::after{content:' · уже используется';font-weight:400;color:var(--ink-3);font-size:11.5px}
+
+/* ===== Адаптив ===== */
+@media (max-width:1100px){.screens{grid-template-columns:250px minmax(0,1fr) 320px}}
+@media (max-width:860px){
+  #mt_home{overflow:auto}
+  .screens{grid-template-columns:1fr;flex:none}
+  .sc-strip .list{flex-direction:row;overflow-x:auto}
+  .sc-grp{display:none}
+  .sc-sitem{width:auto;flex-shrink:0}
+  .sc-sitem .s,.sc-sitem .drag{display:none}
+  .sc-fit{min-height:340px}
+}
+/* Телефон / узкий планшет: одна колонка не шире экрана.
+   1fr = minmax(auto,1fr): лента экранов в одну строку растягивала колонку до ~1200 px,
+   и превью уезжало за правый край. Высота превью — явная, а не от содержимого:
+   иначе fitScreen() брал масштаб от собственного размера и в альбоме не ужимал экран. */
+@media (max-width:860px){
+  .screens{grid-template-columns:minmax(0,1fr)}
+  .screens>.panel{min-width:0}
+  .sc-fit{flex:none;min-height:0;height:min(calc(100vw - 30px),calc(100dvh - 110px),520px)}
+}
+/* Блоки «+ зона» / «+ кран» в превью окон и зона без датчика */
+.scr .z.add{background:transparent!important;border:1.5px dashed #3A4256;color:#6F7A90;justify-content:center}
+.scr .zn.empty{color:#6F7A90}.scr .zn.empty i{background:#3A4256}
+.scr .zr.add{justify-content:center;height:36px;margin-top:4px;border-radius:10px}
+.scr .valve.na b{color:#6F7A90}
+/* Кран: имя и состояние в две строки, кнопка действия справа (как на панели) */
+.scr .valve .vn{display:flex;flex-direction:column;line-height:1.25}
+.scr .valve .vn b{margin-left:0;font-size:13px}
+.scr .valve .vbtn{margin-left:auto;padding:8px 14px;border-radius:10px;background:#1E2430;color:#E08A00;font-size:13px;font-weight:600}
+.scr .valve .vbtn.open{background:#2F6FDE;color:#fff}
+/* Маленький переключатель защиты в ячейке зоны */
+.scr .tg.sm{width:36px;height:20px;margin-left:auto}.scr .tg.sm i{top:2px;left:2px;width:16px;height:16px}
+.scr .tg.sm.on{background:#2FBF60}.scr .tg.sm.on i{left:18px}
+
+/* ===== Инспектор на телефоне: нижняя шторка =====
+   Раньше инспектор стоял под превью, и после тапа по элементу до него надо было
+   листать вниз. Теперь он прижат к низу экрана: свёрнут — видна строка с названием
+   выбранного, тап по элементу превью (или по строке) раскрывает его поверх страницы. */
+.sc-sheetbar,.sc-sheetdim{display:none}
+@media (max-width:860px){
+  #mt_home{padding-bottom:72px}                       /* место под свёрнутую шторку */
+  .screens>.insp{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;
+    max-height:min(80dvh,680px);padding:0 14px calc(12px + env(safe-area-inset-bottom));
+    border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(20,26,33,.18);
+    transform:translateY(calc(100% - 64px));transition:transform .24s ease}
+  .screens>.insp.open{transform:none}
+  .sc-sheetbar{display:flex;align-items:center;gap:10px;flex-shrink:0;width:100%;height:64px;padding:8px 2px 0;
+    border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;position:relative}
+  .sc-sheetbar .grab{position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line-strong)}
+  .sc-sheetbar .t{flex:1;min-width:0;display:flex;flex-direction:column}
+  .sc-sheetbar b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sc-sheetbar small{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* Шеврон «вверх» (SVG, как остальные значки); раскрыто — повёрнут вниз */
+  .sc-sheetbar .chev{width:32px;height:32px;border-radius:50%;background:var(--panel-2);display:grid;place-items:center;
+    color:var(--ink-2);flex-shrink:0;transition:transform .24s}
+  .sc-sheetbar .chev svg{width:18px;height:18px;display:block}
+  .insp.open .sc-sheetbar .chev{transform:rotate(180deg)}
+  .insp .body{padding-top:2px}
+  .insp .body>div:first-child>h3{display:none}         /* заголовок уже в строке шторки */
+  /* Свёрнутая шторка: содержимое не ловит касания (видна только строка) */
+  .screens>.insp:not(.open) .body,.screens>.insp:not(.open) .foot{visibility:hidden}
+  .sc-sheetdim{display:block;position:fixed;inset:0;z-index:39;background:rgba(20,26,33,.35);
+    opacity:0;pointer-events:none;transition:opacity .2s}
+  .sc-sheetdim.on{opacity:1;pointer-events:auto}
+}
+
+/* Кнопка «Обновить из HA» в строке сводки: значок крутится, пока идёт запрос */
+#scReload{display:inline-flex;align-items:center;gap:6px}
+#scReload svg{width:15px;height:15px;flex-shrink:0}
+#scReload.busy svg{animation:sc-spin .9s linear infinite}
+@keyframes sc-spin{to{transform:rotate(360deg)}}
+@media (max-width:499px){#scReload span{display:none}}   /* телефон: только значок, подсказка — title */

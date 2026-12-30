@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Панель</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<!-- Тема до первой отрисовки: иначе тёмная тема на секунду мигает белым. -->
+<script>try{var t=localStorage.getItem('nw-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<!-- Общий каркас из библиотеки (Lib/Network/web), кладётся сюда sync_web.py.
+     Идёт первым: style.css проекта его дополняет. -->
+<link rel="stylesheet" href="nw-base.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="thermo.css">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<!-- Общие части (шапка, окно настроек, журнал, служебные экраны) — по контракту nw-core.js. -->
+<div class="app">
+    <!-- ====== ШАПКА ====== -->
+    <header class="masthead">
+        <div class="brand">
+            <div class="mt">Панель</div>
+            <span class="chip" id="chip">v—</span>
+        </div>
+        <div class="spacer"></div>
+        <div class="right">
+            <span class="mono up" title="Время непрерывной работы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><span data-nw-uptime>—</span></span>
+            <!-- Телефон в альбоме: полосы под шапкой нет, сервисы, вкладки и часы здесь -->
+            <span class="svcs show-land">
+                <span class="seg sm" id="mainTabsLand"><button type="button" data-mt="thermo">Термостат</button><button type="button" data-mt="home">Экраны</button></span>
+                <button class="svc" type="button" data-svc="mqtt"><i></i><span class="lbl">MQTT</span></button>
+                <button class="svc" type="button" data-svc="ntp"><i></i><span class="lbl">NTP</span></button>
+                <button class="svc" type="button" data-svc="ftp"><i></i><span class="lbl">FTP</span></button>
+            </span>
+            <button class="icbtn" type="button" title="Тема" data-theme-toggle><svg data-nw-theme-ico viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+            <button class="icbtn" type="button" title="Журнал" data-open-logs><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
+            <button class="icbtn" type="button" id="logoutBtn" title="Выйти" data-logout hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
+            <button class="icbtn" type="button" title="Настройки" data-open-settings><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        </div>
+    </header>
+
+    <!-- Полоса под шапкой: вкладки главного экрана, сервисы и часы -->
+    <div class="kickbar"><div class="kicker">
+        <div class="seg sm" id="mainTabs"><button type="button" data-mt="thermo">Термостат</button><button type="button" data-mt="home">Экраны</button></div>
+        <span class="rule"></span>
+        <span class="svcs">
+            <button class="svc" type="button" data-svc="mqtt"><i></i><span class="lbl">MQTT</span></button>
+            <button class="svc" type="button" data-svc="ntp"><i></i><span class="lbl">NTP</span></button>
+            <button class="svc" type="button" data-svc="ftp"><i></i><span class="lbl">FTP</span></button>
+        </span>
+        <span class="tf" data-nw-clock></span>
+    </div></div>
+
+    <!-- ====== ГЛАВНЫЙ ЭКРАН ====== -->
+    <div class="tlay"><div class="tstack">
+
+        <!-- ====== ТЕРМОСТАТ: главный экран — копия Beok (.tlay из body.html) ====== -->
+        <section class="thermo mt" id="mt_thermo">
+            <div class="th-col th-l">
+
+                <!-- Диск уставки -->
+                <div class="dialbox">
+                    <div class="dialwrap" id="thDialWrap">
+                        <svg viewBox="0 0 200 200">
+                            <defs><linearGradient id="thArcg" gradientUnits="userSpaceOnUse" x1="34.95" y1="165.05" x2="148.07" y2="21.56"><stop offset="0" id="thG0" stop-color="#c3c8d2"></stop><stop offset=".55" id="thG1" stop-color="#b3b9c5"></stop><stop offset="1" id="thG2" stop-color="#a7adba"></stop></linearGradient></defs>
+                            <path class="arc-trk" id="thTrk" d="M34.95 165.05 A92 92 0 1 1 165.05 165.05"></path>
+                            <path class="arc-prog" id="thPrg" pathLength="1000" stroke="url(#thArcg)" d="M34.95 165.05 A92 92 0 1 1 165.05 165.05"></path>
+                            <polygon id="thCurMark" points="0,5 -3,1 3,1" fill="var(--ink-2)" style="display:none"></polygon>
+                        </svg>
+                        <div class="warm" id="thWarm"></div>
+                        <div class="dval">
+                            <div class="stico" id="thStIco"><svg class="fl" viewBox="4 2.5 24 24"><path d="M16 4c1 4.5 7 7.5 7 14a7 7 0 0 1-14 0c0-3.2 1.6-5.4 3.2-6.8.3 2.2 1.3 3.6 2.8 4.3C14.5 11.5 14.2 7.5 16 4z" fill="currentColor"></path><path d="M16 15.5c.6 2 3 3 3 5.6a3 3 0 0 1-6 0c0-1.6 1-2.6 1.8-3.3.2.9.6 1.4 1.2 1.6-.3-1.6-.4-2.8 0-3.9z" fill="#fff" fill-opacity=".6"></path></svg><svg class="pw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v9"></path><path d="M6.6 6.6a8 8 0 1 0 10.8 0"></path></svg></div>
+                            <div class="v" id="thTemp">—<small>°C</small></div>
+                            <div class="room" id="thRoomBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M14 4a2 2 0 0 0-4 0v9.1a4 4 0 1 0 4 0z"></path><path d="M12 9v5"></path></svg><b id="thRoom">—</b><span class="deg">°C</span></div>
+                        </div>
+                        <div class="dadj"><button type="button" id="thMinus" aria-label="Холоднее">−</button><button type="button" id="thPlus" aria-label="Теплее">+</button></div>
+                        <div class="knb" id="thKnb"></div>
+                    </div>
+                </div>
+
+                <!-- Режимы -->
+                <div class="modes" id="thMode">
+                    <button class="mbtn" type="button" data-m="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg><span>Выкл</span></button>
+                    <button class="mbtn" type="button" data-m="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s4.5 4.4 4.5 8.4a4.5 4.5 0 0 1-9 0C7.5 9.5 8.6 8 9.6 6.7c.4 1.9 1.4 2.4 1.4 2.4S12 6 12 3z"/></svg><span>Ручной</span></button>
+                    <button class="mbtn" type="button" data-m="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.4 15l2.6-6.4L14.6 15"/><path d="M10.3 13h3.4"/></svg><span>Авто</span></button>
+                    <button class="mbtn" type="button" data-m="eco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 4c0 8.3-5 13-11 13a5 5 0 0 1-5-5C4 7.5 11 4 20 4z"/><path d="M4.5 20c2-5.5 5.5-9 10-11"/></svg><span>Эко</span></button>
+                </div>
+
+                <!-- Предупреждения (в Beok нет, специфика панели) -->
+                <div class="th-warn" id="thWarn" style="display:none"></div>
+            </div>
+
+            <div class="th-col th-r">
+                <!-- График -->
+                <div class="panel chpanel" id="thChartPanel">
+                    <div class="sec-title">Температура · 24 часа
+                        <span class="lgd">
+                            <span><i style="background:var(--acc)"></i>в комнате</span>
+                            <span><i class="d"></i>уставка</span>
+                            <span><i style="background:var(--warn)"></i>обогрев</span>
+                        </span>
+                    </div>
+                    <div class="chart-wrap"><canvas id="thCh"></canvas><div class="chtip" id="thTip"></div></div>
+                    <div class="axl" id="thAx">
+                        <span>−24 ч</span><span>−18 ч</span><span>−12 ч</span><span>−6 ч</span><span>сейчас</span>
+                    </div>
+                </div>
+
+                <!-- Мини-карточки -->
+                <div class="minis3">
+                    <div class="mini"><div class="l" title="Обогрев за сутки">Обогрев · 24 ч</div><div class="v" id="thHeatV">—</div><div class="d" id="thHeatD"></div></div>
+                    <div class="mini"><div class="l">Мин / макс</div><div class="v sm" id="thMmV">—</div><div class="d">за 24 часа</div></div>
+                    <div class="mini"><div class="l">Средняя</div><div class="v" id="thAvgV">—</div><div class="d">за 24 часа</div></div>
+                    <div class="mini"><div class="l">След. точка</div><div class="v" id="thNextV">—</div><div class="d" id="thNextD"></div></div>
+                    <!-- Влажность SHT41 — в Beok нет, поэтому отдельной карточкой, а не в дуге -->
+                    <div class="mini rh"><div class="l">Влажность</div><div class="v" id="thRhV">—</div><div class="d">в комнате</div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====== ЭКРАНЫ: лента экранов | превью 480×480 | инспектор элемента ======
+             Веб повторяет устройство: выбираешь экран в ленте, кликаешь элемент
+             на превью, справа настраиваешь именно его. Данные — /api/panel,
+             отрисовка экранов — docs/ui-mockup-v2.html (screens.js). -->
+        <div class="mt" id="mt_home" style="display:none;flex:1;min-height:0;flex-direction:column;gap:12px">
+            <div id="v_screens">
+                <!-- Сводка: число используемых сущностей (лимит кэша HA), проблемы, сохранение -->
+                <div class="toprow">
+                    <span class="stat">Сущностей <b id="scCnt">0/96</b></span>
+                    <span class="stat bad" id="scBadWrap">Проблем <b id="scBad">0</b></span>
+                    <div style="flex:1"></div>
+                    <span id="scDirty">● не сохранено</span>
+                    <!-- Заново спросить у HA список устройств и их состояния — без перезагрузки страницы
+                         (в HA добавили или исправили устройство). Несохранённые правки не трогает. -->
+                    <button class="btn sm" type="button" id="scReload" title="Заново получить из Home Assistant список устройств и их состояния"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Обновить из HA</span></button>
+                    <button class="btn sm" type="button" id="scUndo">Отменить</button>
+                    <button class="btn sm primary" type="button" id="scSave">Сохранить и применить</button>
+                </div>
+
+                <div class="screens">
+                    <!-- 1. Лента экранов: порядок = порядок свайпа на панели -->
+                    <section class="panel sc-strip">
+                        <div class="list" id="scStrip"></div>
+                        <div class="sc-addrow">
+                            <button class="btn sm" type="button" id="scAddTh">+ термостат из HA</button>
+                            <button class="btn sm" type="button" id="scAddVac">+ пылесос</button>
+                        </div>
+                    </section>
+
+                    <!-- 2. Превью экрана 480×480: элементы кликабельны -->
+                    <section class="panel sc-stage">
+                        <div class="bar"><span class="ttl" id="scTtl">—</span><span class="sub" id="scSub"></span></div>
+                        <div class="sc-fit" id="scFit"><div class="sc-bezel"><div class="sc-scrwrap" id="scScrwrap"><div class="scr" id="scScr"></div></div></div></div>
+                        <div class="sc-hint">Нажмите на элемент экрана, чтобы настроить его. Красный «!» — сущность недоступна или не найдена в HA.</div>
+                    </section>
+
+                    <!-- 3. Инспектор выбранного элемента -->
+                    <!-- На телефоне инспектор — нижняя шторка: свёрнута до строки-заголовка,
+                         раскрывается тапом по элементу превью или по заголовку (screens.js) -->
+                    <section class="panel insp" id="scInspSheet">
+                        <button class="sc-sheetbar" type="button" id="scSheetBar" aria-expanded="false"><span class="grab"></span><span class="t"><b id="scSheetTtl">Настройка</b><small id="scSheetSub">нажмите на элемент экрана</small></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></span></button>
+                        <div class="body" id="scInsp"></div><div class="foot" id="scInspFoot"></div>
+                    </section>
+                </div>
+                <div class="sc-sheetdim" id="scSheetDim"></div>
+            </div>
+        </div>
+    </div></div>
+</div>
+
+<!-- ====== МОДАЛКА: НАСТРОЙКИ ======
+     Контракт с nw-core.js: здесь только свои разделы (Home Assistant, Комнаты).
+     Общие разделы, журнал и служебные экраны достраивает библиотека. -->
+<div class="modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTtl">
+    <div class="sheet setsheet">
+        <div class="mhead">
+            <h2 id="setTtl">Настройки</h2>
+            <span class="mst" data-name></span>
+            <span class="mup" title="Время непрерывной работы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><span data-nw-uptime>—</span></span>
+            <span class="spacer"></span>
+            <span class="dirty" id="dirtyMark">не сохранено</span>
+            <button class="icbtn" type="button" data-close-modal="setModal" title="Закрыть (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="setbody">
+            <nav class="snav" id="snav">
+                <button type="button" data-s="ha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>Home Assistant</span></button>
+                <button type="button" data-s="sched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span>Расписание</span></button>
+                <button type="button" data-s="therm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4a2 2 0 0 0-4 0v9.1a4 4 0 1 0 4 0z"/><path d="M12 9v5"/></svg><span>Термостат</span></button>
+            </nav>
+            <div class="spane">
+                <!-- Home Assistant -->
+                <section class="sp" id="sp_ha">
+                    <div class="sphead"><h3>Home Assistant</h3>
+                        <p class="lead">Подключение по WebSocket (ws://, без TLS). Токен: профиль пользователя → Безопасность → Долгосрочные токены доступа.</p></div>
+                    <div class="spbody">
+                        <div class="fgrid">
+                            <div class="field"><label for="haHost">Адрес</label><input id="haHost" placeholder="192.168.1.10" autocomplete="off" spellcheck="false">
+                                <span class="hint">Лучше IP-адрес: с ним не нужен mDNS.</span></div>
+                            <div class="field"><label for="haPort">Порт</label><input id="haPort" type="number" min="1" max="65535" value="8123"></div>
+                        </div>
+                        <div class="field"><label for="haToken">Токен доступа</label>
+                            <input id="haToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="">
+                            <span class="hint" id="haTokenHint"></span></div>
+                    </div>
+                    <div class="spfoot"><button class="btn primary" type="button" data-save>Сохранить</button>
+                        <button class="btn" type="button" id="haCheck">Проверить связь</button>
+                        <span class="hint">После сохранения панель перезапустится.</span></div>
+                </section>
+
+                <!-- ---------- РАСПИСАНИЕ ----------
+                     Копия раздела Beok (webui/thermostat/modal.html): будни и выходные
+                     на одном экране, одна кнопка сохранения. Точки рисует thermo.js
+                     (drawList), сохранение — NW.onSave('sched') → POST /api/thermostat. -->
+                <section class="sp" id="sp_sched">
+                    <div class="sphead"><h3>Расписание</h3></div>
+                    <div class="spbody">
+                        <label class="inl weeksel">Неделя
+                            <select id="week"><option value="0">5 + 2 (сб, вс)</option><option value="1">6 + 1 (вс)</option><option value="2">все 7 дней</option></select>
+                        </label>
+                        <div class="schedcols">
+                            <div class="schedcol" data-k="wd">
+                                <div class="colttl" id="ttl_wd">Будни</div>
+                                <div class="pts" id="pts_wd"></div>
+                                <div class="prev"><div class="prevbar" id="bar_wd"></div></div>
+                            </div>
+                            <div class="schedcol" data-k="we">
+                                <div class="colttl" id="ttl_we">Выходные</div>
+                                <div class="pts" id="pts_we"></div>
+                                <div class="prev"><div class="prevbar" id="bar_we"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="spfoot">
+                        <button class="btn primary" type="button" data-save>Сохранить расписание</button>
+                    </div>
+                </section>
+
+                <!-- ---------- ТЕРМОСТАТ ----------
+                     Те же поля, подписи и порядок, что в Beok (modal.html, sp_therm). -->
+                <section class="sp" id="sp_therm">
+                    <div class="sphead"><h3>Термостат</h3></div>
+                    <div class="spbody">
+                        <div class="fgrid">
+                            <div class="field"><label for="hyst">Гистерезис, °C</label><input id="hyst" type="number" step="0.1" min="0.1" max="5">
+                                <span class="hint">Греет ниже уставки на эту величину, выключает выше на неё же.</span></div>
+                            <div class="field"><label for="corr">Калибровка датчика, °C</label><input id="corr" type="number" step="0.1" min="-5" max="5">
+                                <span class="hint">Поправка к показаниям встроенного датчика.</span></div>
+                            <div class="field"><label for="eco">Температура эко, °C</label><input id="eco" type="number" step="0.5"></div>
+                            <div class="field"><label for="relayInt">Пауза реле, с</label><input id="relayInt" type="number" min="0" max="3600">
+                                <span class="hint">Сколько условие вкл/выкл должно держаться, прежде чем реле переключится. 0 — сразу.</span></div>
+                            <div class="field"><label for="tmin">Уставка не ниже, °C</label><input id="tmin" type="number" step="0.5"></div>
+                            <div class="field"><label for="tmax">Уставка не выше, °C</label><input id="tmax" type="number" step="0.5"></div>
+                        </div>
+                    </div>
+                    <div class="spfoot"><button class="btn primary" type="button" data-save>Сохранить</button></div>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ====== МОДАЛКА: ВЫБОР СУЩНОСТИ HOME ASSISTANT ======
+     Каркас и закрытие (Esc, клик мимо .sheet, data-close-modal) — из nw-core.js.
+     Список — из /api/panel/import (screens.js), поиск по имени, ID и помещению. -->
+<div class="modal" id="pick" role="dialog" aria-modal="true" aria-labelledby="pickTtl">
+    <div class="sheet">
+        <div class="mhead">
+            <h2 id="pickTtl">Выбор устройства</h2>
+            <input id="pSearch" class="inp" placeholder="Поиск: имя, идентификатор, помещение" autocomplete="off" spellcheck="false">
+            <button class="icbtn" type="button" data-close-modal="pick" title="Закрыть (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="mbody">
+            <div class="pdom" id="pDom"></div>
+            <div class="plist" id="pList"></div>
+        </div>
+        <div class="mfoot">
+            <button class="btn" type="button" id="pClear">Убрать выбор</button>
+            <button class="btn" type="button" data-close-modal="pick">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<!-- Спрайт значков превью: <use href="#i-…"> в screens.js (одноцветные, как в LVGL).
+     Цветные значки погоды — отдельно, ниже (wx-…, как в docs/weather-icons.html). -->
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4 11.5a11 11 0 0 1 16 0"/><path d="M7.5 15a6.5 6.5 0 0 1 9 0"/><circle cx="12" cy="18.5" r="1"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/></symbol>
+    <symbol id="i-boiler" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8v8M12 8v8M16 8v8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M21 10v4"/><path d="M9 9l-2 3.5h2.5L10 15l3-4h-2.6z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-area" viewBox="0 0 24 24"><path d="M9 4L4 6v14l5-2 6 2 5-2V4l-5 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V19h11V9.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3s5 4.5 5 9a5 5 0 0 1-10 0c0-2.2 1-3.8 2-5 .4 2 1.5 2.6 1.5 2.6S12 6 12 3z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></symbol>
+    <symbol id="i-therm" viewBox="0 0 24 24"><path d="M14 4a2 2 0 0 0-4 0v9.1a4 4 0 1 0 4 0z"/><path d="M12 9v5"/></symbol>
+    <symbol id="i-vac" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/></symbol>
+    <!-- Значки ячеек нижней панели: контуры тех же глифов MDI, что в шрифте панели (font_icons_*) -->
+    <symbol id="q-bulb" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.02Q13.92 2.02 15.52 2.95Q17.11 3.89 18.05 5.48Q18.98 7.08 18.98 9Q18.98 10.73 18.19 12.26Q17.39 13.78 15.98 14.72V17.02Q15.98 17.44 15.7 17.72Q15.42 18 15 18H9Q8.58 18 8.3 17.72Q8.02 17.44 8.02 17.02V14.72Q6.61 13.78 5.81 12.26Q5.02 10.73 5.02 9Q5.02 7.08 5.95 5.48Q6.89 3.89 8.48 2.95Q10.08 2.02 12 2.02ZM9 21V20.02H15V21Q15 21.42 14.72 21.7Q14.44 21.98 14.02 21.98H9.98Q9.56 21.98 9.28 21.7Q9 21.42 9 21ZM12 3.98Q10.64 3.98 9.49 4.66Q8.34 5.34 7.66 6.49Q6.98 7.64 6.98 9Q6.98 10.5 7.83 11.74Q8.67 12.98 9.98 13.59V15.98H14.02V13.59Q15.33 12.98 16.17 11.74Q17.02 10.5 17.02 9Q17.02 7.64 16.34 6.49Q15.66 5.34 14.51 4.66Q13.36 3.98 12 3.98Z"/></symbol>
+    <symbol id="q-strip" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2.95 3 2.02 6.89 19.36 11.25 20.3 7.36ZM6.09 6.89 4.17 6.42 4.64 4.45 6.56 4.92ZM9.94 7.88 8.02 7.36 8.48 5.44 10.41 5.91ZM13.78 8.81 11.86 8.34 12.33 6.38 14.25 6.89ZM17.67 9.8 15.7 9.33 16.22 7.36 18.14 7.83ZM4.64 12.75 3.7 16.64 21.05 21 21.98 17.11ZM7.78 16.64 5.86 16.17 6.33 14.2 8.3 14.67ZM11.67 17.62 9.75 17.11 10.22 15.19 12.14 15.66ZM15.52 18.56 13.59 18.09 14.06 16.12 15.98 16.64ZM19.36 19.55 17.44 19.08 17.91 17.11 19.83 17.58ZM6.23 12.09 11.02 10.22 17.77 11.91 12.98 13.78Z"/></symbol>
+    <symbol id="q-garland" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M22.55 11.39Q22.41 10.78 22.01 10.27Q21.61 9.75 21.05 9.42L20.62 7.73Q21.38 7.5 21.98 7.22V5.02Q20.34 5.91 17.95 6.42Q15.19 7.03 12 7.03Q8.81 7.03 6.05 6.42Q3.66 5.91 2.02 5.02V7.22Q2.62 7.5 3.38 7.73L2.95 9.42Q2.39 9.75 1.99 10.27Q1.59 10.78 1.45 11.39Q0.89 13.69 1.03 15.23Q1.22 17.53 2.91 17.95Q4.03 18.23 5.02 17.39Q6.42 16.17 7.27 12.8Q7.59 11.48 6.84 10.41L7.27 8.67Q8.48 8.86 9.98 8.95V10.73Q9.52 11.16 9.26 11.77Q9 12.38 9 12.98Q9 15.33 9.52 16.83Q10.27 18.98 12 18.98Q13.17 18.98 13.92 17.95Q15 16.45 15 12.98Q15 12.38 14.74 11.77Q14.48 11.16 14.02 10.73V8.95Q15.52 8.86 16.73 8.67L17.16 10.41Q16.41 11.48 16.73 12.8Q17.58 16.17 18.98 17.39Q19.97 18.23 21.09 17.95Q22.73 17.53 22.97 15.23Q23.11 13.69 22.55 11.39ZM5.81 12.47Q5.62 13.03 5.48 13.59Q5.06 14.86 4.59 15.61Q3.94 16.64 3.28 16.5Q2.39 16.27 2.53 13.97Q2.62 12.84 2.91 11.77L3.05 11.39Q3.28 10.97 3.61 10.78Q4.08 10.5 4.69 10.64Q5.62 10.88 5.81 11.67Q5.91 12.09 5.81 12.47ZM12 17.48Q11.34 17.48 10.92 16.31Q10.69 15.52 10.55 14.16L10.5 12.98L10.55 12.61Q10.69 12.19 10.92 11.91Q11.34 11.48 12 11.48Q12.66 11.48 13.08 11.91Q13.31 12.19 13.45 12.61L13.5 12.98L13.45 14.16Q13.31 15.52 13.08 16.31Q12.66 17.48 12 17.48ZM20.72 16.5Q19.83 16.73 18.89 14.62Q18.47 13.55 18.19 12.47L18.14 12.09Q18.14 11.62 18.38 11.3Q18.66 10.83 19.31 10.64Q20.2 10.45 20.77 11.06Q21 11.39 21.09 11.77L21.33 12.89Q21.52 14.2 21.47 15.09Q21.38 16.31 20.72 16.5Z"/></symbol>
+    <symbol id="q-tree" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9.98 21V18H3L8.02 12.98H5.02L9.98 8.02H6.98L12 3L17.02 8.02H14.02L18.98 12.98H15.98L21 18H14.02V21Z"/></symbol>
+    <symbol id="q-vac" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.02Q13.97 2.02 15.82 2.77Q17.67 3.52 19.08 4.92L17.67 6.33Q16.5 5.2 15.05 4.59Q13.59 3.98 12 3.98Q10.41 3.98 8.93 4.59Q7.45 5.2 6.33 6.33L4.92 4.92Q6.33 3.52 8.18 2.77Q10.03 2.02 12 2.02ZM3.66 6.52 5.11 7.92Q3.98 9.84 3.98 12Q3.98 14.16 5.06 16.01Q6.14 17.86 7.99 18.94Q9.84 20.02 12 20.02Q14.16 20.02 16.01 18.94Q17.86 17.86 18.94 16.01Q20.02 14.16 20.02 12Q20.02 9.84 18.89 7.92L20.34 6.52Q21.98 9 21.98 12Q21.98 13.97 21.23 15.82Q20.48 17.67 19.08 19.08Q17.67 20.48 15.82 21.23Q13.97 21.98 12 21.98Q10.03 21.98 8.18 21.23Q6.33 20.48 4.92 19.08Q3.52 17.67 2.77 15.82Q2.02 13.97 2.02 12Q2.02 9 3.66 6.52ZM12 6Q13.64 6 15.02 6.8Q16.41 7.59 17.2 8.98Q18 10.36 18 12Q18 13.17 17.53 14.3Q17.06 15.42 16.22 16.22L14.81 14.81Q13.64 15.98 12 15.98Q10.36 15.98 9.19 14.81L7.78 16.22Q6.94 15.42 6.47 14.3Q6 13.17 6 12Q6 10.36 6.8 8.98Q7.59 7.59 8.98 6.8Q10.36 6 12 6ZM12 8.02Q11.58 8.02 11.3 8.3Q11.02 8.58 11.02 9Q11.02 9.42 11.3 9.7Q11.58 9.98 12 9.98Q12.42 9.98 12.7 9.7Q12.98 9.42 12.98 9Q12.98 8.58 12.7 8.3Q12.42 8.02 12 8.02Z"/></symbol>
+    <symbol id="q-home" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9.98 20.02V14.02H14.02V20.02H18.98V12H21.98L12 3L2.02 12H5.02V20.02Z"/></symbol>
+    <symbol id="q-socket" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7.5 10.5Q8.11 10.5 8.55 10.95Q9 11.39 9 12Q9 12.61 8.55 13.05Q8.11 13.5 7.5 13.5Q6.89 13.5 6.45 13.05Q6 12.61 6 12Q6 11.39 6.45 10.95Q6.89 10.5 7.5 10.5ZM16.5 10.5Q17.11 10.5 17.55 10.95Q18 11.39 18 12Q18 12.61 17.55 13.05Q17.11 13.5 16.5 13.5Q15.89 13.5 15.45 13.05Q15 12.61 15 12Q15 11.39 15.45 10.95Q15.89 10.5 16.5 10.5ZM4.22 2.02H19.78Q20.67 2.02 21.33 2.67Q21.98 3.33 21.98 4.22V19.78Q21.98 20.72 21.35 21.35Q20.72 21.98 19.78 21.98H4.22Q3.33 21.98 2.67 21.33Q2.02 20.67 2.02 19.78V4.22Q2.02 3.28 2.65 2.65Q3.28 2.02 4.22 2.02ZM12 3.98Q9.84 3.98 7.99 5.06Q6.14 6.14 5.06 7.99Q3.98 9.84 3.98 12Q3.98 14.16 5.06 16.01Q6.14 17.86 7.99 18.94Q9.84 20.02 12 20.02Q14.16 20.02 16.01 18.94Q17.86 17.86 18.94 16.01Q20.02 14.16 20.02 12Q20.02 9.84 18.94 7.99Q17.86 6.14 16.01 5.06Q14.16 3.98 12 3.98Z"/></symbol>
+    <symbol id="q-fan" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 11.02Q11.58 11.02 11.3 11.3Q11.02 11.58 11.02 12Q11.02 12.42 11.3 12.7Q11.58 12.98 12 12.98Q12.42 12.98 12.7 12.7Q12.98 12.42 12.98 12Q12.98 11.58 12.7 11.3Q12.42 11.02 12 11.02ZM12.52 2.02Q14.11 2.02 15.09 2.58Q15.94 3.09 16.17 3.91Q16.41 4.73 16.01 5.53Q15.61 6.33 14.77 6.75Q13.5 7.36 13.12 9.23Q13.88 9.52 14.34 10.12Q16.17 9.14 17.98 9.07Q19.78 9 20.91 9.89Q22.03 10.78 22.03 12.52Q22.03 14.11 21.47 15.09Q20.95 15.94 20.13 16.17Q19.31 16.41 18.52 16.01Q17.72 15.61 17.3 14.72Q16.64 13.5 14.81 13.12Q14.48 13.83 13.88 14.34Q14.86 16.17 14.93 17.95Q15 19.73 14.11 20.86Q13.22 21.98 11.48 21.98Q9.89 21.98 8.91 21.42Q8.06 20.91 7.83 20.09Q7.59 19.27 7.99 18.47Q8.39 17.67 9.28 17.25Q10.5 16.64 10.88 14.81Q10.12 14.48 9.66 13.88Q7.83 14.86 6.05 14.93Q4.27 15 3.14 14.11Q2.02 13.22 2.02 11.48Q2.02 9.89 2.58 8.91Q3.09 8.06 3.91 7.83Q4.73 7.59 5.51 7.99Q6.28 8.39 6.75 9.28Q7.36 10.5 9.23 10.88Q9.52 10.12 10.12 9.66Q9.14 7.83 9.07 6.05Q9 4.27 9.89 3.14Q10.78 2.02 12.52 2.02Z"/></symbol>
+
+    <!-- Цветные значки погоды улицы (docs/weather-icons.html, состав — как в UiWeather.cpp).
+         На панели они рисуются в canvas, здесь — те же элементы в SVG. -->
+    <defs>
+        <g id="wx-el-sun">
+            <circle cx="50" cy="50" r="17" fill="#F2B01E"/>
+            <g stroke="#F2B01E" stroke-width="4.5" stroke-linecap="round">
+                <line x1="50" y1="19" x2="50" y2="27"/><line x1="50" y1="73" x2="50" y2="81"/>
+                <line x1="19" y1="50" x2="27" y2="50"/><line x1="73" y1="50" x2="81" y2="50"/>
+                <line x1="28" y1="28" x2="34" y2="34"/><line x1="66" y1="66" x2="72" y2="72"/>
+                <line x1="72" y1="28" x2="66" y2="34"/><line x1="34" y1="66" x2="28" y2="72"/>
+            </g>
+        </g>
+        <g id="wx-el-cloud">
+            <g fill="#9AA6B6">
+                <circle cx="50" cy="55" r="18"/><circle cx="31" cy="63" r="13"/>
+                <circle cx="69" cy="63" r="13"/><rect x="26" y="59" width="48" height="17" rx="8.5"/>
+            </g>
+            <g fill="#C7CFDB">
+                <circle cx="50" cy="51" r="18"/><circle cx="31" cy="59" r="13"/>
+                <circle cx="69" cy="59" r="13"/><rect x="26" y="55" width="48" height="17" rx="8.5"/>
+            </g>
+        </g>
+        <g id="wx-el-cloud-mute">
+            <g fill="#566074">
+                <circle cx="50" cy="55" r="18"/><circle cx="31" cy="63" r="13"/>
+                <circle cx="69" cy="63" r="13"/><rect x="26" y="59" width="48" height="17" rx="8.5"/>
+            </g>
+            <g fill="#697487">
+                <circle cx="50" cy="51" r="18"/><circle cx="31" cy="59" r="13"/>
+                <circle cx="69" cy="59" r="13"/><rect x="26" y="55" width="48" height="17" rx="8.5"/>
+            </g>
+        </g>
+        <g id="wx-el-drop"><path d="M50 28 C50 28 64 47 64 56 a14 14 0 0 1 -28 0 C36 47 50 28 50 28 Z" fill="#4FA3F0"/></g>
+        <g id="wx-el-flake" stroke="#EAF4FF" stroke-width="4" stroke-linecap="round">
+            <line x1="50" y1="30" x2="50" y2="70"/>
+            <line x1="33" y1="40" x2="67" y2="60"/>
+            <line x1="67" y1="40" x2="33" y2="60"/>
+        </g>
+        <g id="wx-el-fog" stroke="#A8B1C4" stroke-width="6" stroke-linecap="round">
+            <line x1="20" y1="34" x2="80" y2="34"/>
+            <line x1="30" y1="50" x2="88" y2="50"/>
+            <line x1="18" y1="66" x2="74" y2="66"/>
+        </g>
+        <g id="wx-el-wind" stroke="#A8B1C4" stroke-width="5" stroke-linecap="round" fill="none">
+            <path d="M18 40 h34 a7 7 0 1 0 -7 -7"/>
+            <path d="M22 58 h40 a7 7 0 1 1 -7 7"/>
+            <path d="M28 74 h18"/>
+        </g>
+    </defs>
+    <symbol id="wx-sunny" viewBox="0 0 100 100"><use href="#wx-el-sun"/></symbol>
+    <symbol id="wx-partly" viewBox="0 0 100 100">
+        <g transform="translate(2,-2) scale(0.64)"><use href="#wx-el-sun"/></g>
+        <g transform="translate(10,3) scale(0.8)"><use href="#wx-el-cloud"/></g>
+    </symbol>
+    <symbol id="wx-cloudy" viewBox="0 0 100 100"><use href="#wx-el-cloud"/></symbol>
+    <symbol id="wx-rainy" viewBox="0 0 100 100">
+        <g transform="translate(6,-14) scale(0.86)"><use href="#wx-el-cloud"/></g>
+        <g transform="translate(4,46) scale(0.42)"><use href="#wx-el-drop"/></g>
+        <g transform="translate(24,50) scale(0.42)"><use href="#wx-el-drop"/></g>
+        <g transform="translate(44,46) scale(0.42)"><use href="#wx-el-drop"/></g>
+    </symbol>
+    <symbol id="wx-snowy" viewBox="0 0 100 100">
+        <g transform="translate(6,-14) scale(0.86)"><use href="#wx-el-cloud"/></g>
+        <g transform="translate(6,46) scale(0.36)"><use href="#wx-el-flake"/></g>
+        <g transform="translate(28,50) scale(0.36)"><use href="#wx-el-flake"/></g>
+        <g transform="translate(50,46) scale(0.36)"><use href="#wx-el-flake"/></g>
+    </symbol>
+    <symbol id="wx-snowyrainy" viewBox="0 0 100 100">
+        <g transform="translate(6,-14) scale(0.86)"><use href="#wx-el-cloud"/></g>
+        <g transform="translate(10,48) scale(0.36)"><use href="#wx-el-drop"/></g>
+        <g transform="translate(34,48) scale(0.36)"><use href="#wx-el-flake"/></g>
+        <g transform="translate(56,46) scale(0.32)"><use href="#wx-el-flake"/></g>
+    </symbol>
+    <symbol id="wx-fog" viewBox="0 0 100 100"><use href="#wx-el-fog"/></symbol>
+    <symbol id="wx-windy" viewBox="0 0 100 100"><use href="#wx-el-wind"/></symbol>
+    <symbol id="wx-nodata" viewBox="0 0 100 100"><use href="#wx-el-cloud-mute"/></symbol>
+</svg>
+
+<!-- nw-core.js обязан идти первым: он объявляет NW, на который опирается script.js. -->
+<script src="nw-core.js"></script>
+<script src="script.js"></script>
+<script src="thermo.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>

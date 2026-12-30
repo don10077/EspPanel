@@ -1,0 +1,45 @@
+/* style.css — экран «Панель» в едином стиле SmartHome.
+ *
+ * Каркас (токены, тема, шапка, панели, кнопки, формы, окно настроек, журнал,
+ * диалоги, служебные экраны, адаптив) — в nw-base.css библиотеки. Здесь только
+ * своё: редактор комнат в настройках. Вкладка «Экраны» — в screens.css.
+ * Страница не прокручивается; прокрутка — только внутри списков и окон.
+ */
+
+.tstack{justify-content:flex-start}
+/* Вкладки главного экрана в kicker: строка компактнее, чем в nw-base */
+.kicker{padding:6px 0 0}
+
+/* ===== Редактор комнат (настройки) ===== */
+.roomsbody{display:grid;grid-template-columns:210px 1fr;gap:16px;min-height:0}
+.rtree{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rlist{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0}
+.titem{display:flex;align-items:center;gap:8px;width:100%;height:38px;padding:0 12px;border:1px solid transparent;
+       border-radius:10px;background:transparent;color:var(--ink-2);font-size:13.5px;font-weight:600;text-align:left;cursor:pointer}
+.titem:hover{background:var(--acc-soft)}
+.titem.on{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.rcnt{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ink-3);
+      border:1px solid var(--line);border-radius:30px;padding:1px 8px}
+.titem .rcnt{margin-left:auto}
+
+.rdevs{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rhead{display:flex;align-items:center;gap:10px}
+.rhead input{flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid var(--line-strong);border-radius:9px;
+             background:var(--panel);color:var(--ink);font-size:14px;font-weight:700}
+.rhead input:disabled{opacity:.6}
+.dlist{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+.derow{display:flex;align-items:center;gap:8px}
+.derow input{height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:9px;background:var(--panel);
+             color:var(--ink);font-size:13px;min-width:0}
+.derow .dn{flex:0 0 34%}
+.derow .de{flex:1}
+.dempty{padding:18px 0;color:var(--ink-3);font-size:13px}
+
+/* Телефон: список комнат над устройствами */
+@media (max-width:720px){
+  .roomsbody{grid-template-columns:1fr}
+  .rlist{flex-direction:row;overflow-x:auto}
+  .titem{width:auto;flex-shrink:0}
+  .derow{flex-wrap:wrap}
+  .derow .dn{flex:1 1 40%}
+}

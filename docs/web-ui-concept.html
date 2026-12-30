@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Панель — концепт веб-интерфейса</title>
+<!--
+  Концепт веб-интерфейса панели (ESP32-4848S040C).
+  Идея: вкладка «Экраны» повторяет устройство — выбираешь экран в ленте,
+  кликаешь элемент на превью 480×480, справа настраиваешь именно его.
+  «Настройки» (шестерёнка) — только то, как устройство работает: связь, регулятор, система.
+  Шапка и полоса сервисов — как в проекте; в список сервисов добавлен HA (был на вкладке «Дом»).
+  Вкладки «Термостат / Экраны» — в той же строке, что сервисы, слева.
+  Всё статично: данные HA и panel.json — заглушки в JS.
+-->
+<style>
+/* ===== Токены (как в nw-base.css) ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --paper:#f4f6f8;--panel:#fff;--panel-2:#eef1f5;
+  --ink:#141a21;--ink-2:#4d5768;--ink-3:#8a93a4;
+  --line:rgba(20,26,33,.1);--line-strong:rgba(20,26,33,.18);
+  --acc:#2b56c4;--acc-dark:#1d3f99;--acc-soft:rgba(43,86,196,.09);
+  --ok:#0f9d58;--ok-soft:rgba(15,157,88,.1);
+  --warn:#e08a00;--warn-soft:rgba(224,138,0,.13);
+  --danger:#e23b45;--danger-soft:rgba(226,59,69,.1);
+  --sans:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"Roboto Mono",monospace;
+}
+:root[data-theme=dark]{
+  --paper:#0f1318;--panel:#171c23;--panel-2:#1f262f;
+  --ink:#e8edf3;--ink-2:#a9b3c2;--ink-3:#6f7a8b;
+  --line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.16);
+  --acc:#5b85ec;--acc-dark:#8eabf3;--acc-soft:rgba(91,133,236,.13);
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:14px var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit;color:var(--ink)}
+svg{display:block}
+
+/* ===== Каркас ===== */
+.app{height:100%;display:flex;flex-direction:column}
+.masthead{flex-shrink:0;height:60px;display:flex;align-items:center;gap:16px;padding:0 22px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mt{font-size:17px;font-weight:800;letter-spacing:-.3px}
+.chip{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);border:1px solid var(--line);border-radius:30px;padding:3px 9px;white-space:nowrap}
+.spacer{flex:1}
+.right{display:inline-flex;align-items:center;gap:10px}
+.up{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.up svg{width:15px;height:15px}
+.svc{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--ink-3);background:var(--panel);border:1px solid var(--line);border-radius:30px;padding:3px 9px 3px 7px;white-space:nowrap}
+.svc i{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex-shrink:0}
+.svc.on{color:var(--ink-2);border-color:var(--line-strong)}
+.svc.on i{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.icbtn{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--ink-2)}
+.icbtn:hover{background:var(--acc-soft)}
+.icbtn svg{width:17px;height:17px}
+
+/* Полоса под шапкой: сервисы и часы — справа, как nw-base kickbar */
+.kickbar{flex-shrink:0;padding:0 22px}
+.kicker{display:flex;align-items:center;gap:12px;padding-top:11px}
+.kicker .rule{flex:1;height:1px;background:var(--line)}
+.kicker .tf{font-family:var(--mono);font-size:11px;color:var(--ink-3);white-space:nowrap}
+/* В шапку сервисы переносятся только на телефоне в альбоме (как в nw-base) */
+.show-land{display:none!important}
+
+/* Вкладки Термостат/Экраны — в строке сервисов слева */
+
+.seg{display:inline-flex;background:var(--panel-2);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 16px;border-radius:8px;font-weight:700;font-size:13px;color:var(--ink-2)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+.main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 22px 16px}
+.toprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stat{font-size:12px;color:var(--ink-3);display:inline-flex;gap:6px;align-items:center}
+.stat b{color:var(--ink);font-family:var(--mono)}
+.stat.bad b{color:var(--danger)}
+.dirty{font-size:12px;color:var(--warn);font-weight:700;display:none}
+.dirty.on{display:inline}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 34px rgba(20,26,33,.055);min-height:0}
+.sec-title{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink-3)}
+.sec-title::before{content:'';width:14px;height:2px;background:var(--ink-3);opacity:.5;border-radius:2px}
+
+.btn{height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--line-strong);background:var(--panel);font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--ink-3)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.btn.danger{color:var(--danger)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--acc)}
+
+/* ===== Вкладка «Экраны»: лента | превью | инспектор ===== */
+.screens{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr) 360px;gap:12px}
+
+/* Лента экранов */
+.strip{display:flex;flex-direction:column;overflow:hidden}
+.strip .list{overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;min-height:0}
+.grp{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-3);margin:12px 2px 4px}
+.grp:first-child{margin-top:0}
+.sitem{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);text-align:left;width:100%}
+.sitem:hover{border-color:var(--line-strong)}
+.sitem.on{border-color:var(--acc);background:var(--acc-soft)}
+.sitem .ico{width:30px;height:30px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;flex-shrink:0;color:var(--ink-2)}
+.sitem .ico svg{width:17px;height:17px}
+.sitem .t{flex:1;min-width:0;overflow:hidden}
+.sitem .n{font-weight:700;font-size:13.5px;display:flex;gap:6px;align-items:center}
+.sitem .s{display:block;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sitem .star{color:var(--warn);font-size:12px}
+.sitem .bad{width:8px;height:8px;border-radius:50%;background:var(--danger);flex-shrink:0}
+.sitem .drag{color:var(--ink-3);cursor:grab;font-size:14px;letter-spacing:-2px}
+.sitem.dragover{border-style:dashed;border-color:var(--acc)}
+.addrow{display:flex;gap:6px;margin-top:8px}
+.addrow .btn{flex:1}
+
+/* Превью экрана панели */
+.stage{display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.stage .bar{width:100%;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.stage .bar .ttl{font-weight:800;font-size:15px}
+.stage .bar .sub{font-size:12px;color:var(--ink-3)}
+.fit{flex:1;min-height:0;width:100%;display:grid;place-items:center;position:relative}
+.bezel{background:#0b0d10;border-radius:22px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.06)}
+.scrwrap{overflow:hidden;border-radius:4px}
+.hintline{font-size:12px;color:var(--ink-3);margin-top:10px;text-align:center}
+
+/* Экран 480×480 — вид как на устройстве (docs/ui-mockup-v2.html, UiTheme.h) */
+.scr{width:480px;height:480px;background:#10131A;color:#fff;position:relative;transform-origin:0 0;font-family:var(--sans);overflow:hidden;display:flex;flex-direction:column}
+.scr .z{position:absolute;border-radius:12px;outline:2px solid transparent;outline-offset:2px;cursor:pointer;transition:outline-color .12s;z-index:5}
+.scr .z:hover{outline-color:rgba(91,133,236,.55)}
+.scr .z.sel{outline-color:#5b85ec;box-shadow:0 0 0 6px rgba(91,133,236,.18)}
+.scr .z.err::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#E04040;box-shadow:0 0 6px rgba(224,64,64,.7)}
+.scr .ok{color:#2FBF60}.scr .wrn{color:#E08A00}.scr .dng{color:#E04040}.scr .mut{color:#8791A5}.scr .muted{color:#A8B1C4}
+.scr .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scr .i.f{fill:currentColor;stroke:none}
+
+/* шапка 56px */
+.scr .hd{height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;position:absolute;left:0;right:0;top:0;z-index:5}
+.scr .hd .st{width:68px;display:flex;gap:6px;align-items:center}
+.scr .hd .st .i{width:20px;height:20px}
+.scr .shb{width:36px;height:36px;border-radius:11px;background:#1E2430;display:flex;align-items:center;justify-content:center;position:absolute}
+.scr .shb .i{width:22px;height:22px}
+.scr .sw{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.scr .sw .n{flex:1;font-size:14px;color:#8791A5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr .sw .n:first-child{text-align:right}.scr .sw .n:last-child{text-align:left}
+.scr .sw .c{flex:0 0 auto;background:#1E2430;border-radius:12px;padding:8px 18px;font-size:17px;font-weight:600}
+.scr .tm{width:84px;text-align:right;font-size:24px;font-weight:600;line-height:1}
+.scr .tm small{display:block;font-size:12px;font-weight:400;color:#8791A5;margin-top:3px}
+.scr .back{width:44px;height:44px;border-radius:12px;background:#1E2430;border:none;color:#fff;font-size:26px;line-height:1;display:grid;place-items:center}
+.scr .back .i{width:22px;height:22px}
+.scr .ttl{flex:1;font-size:19px;font-weight:600}
+.scr .pill{height:30px;padding:0 12px;border-radius:15px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.scr .pill .i{width:16px;height:16px}
+.scr .pill.ok{background:#1C2B25;color:#2FBF60}
+.scr .pill.warnp{background:#2D2416;color:#E08A00}
+.scr .pill.badp{background:#3A1B1F;color:#E04040}
+.scr .pill.heatp{background:#2D2416;color:#E08A00}
+
+/* тело тайла: дайял / пылесос */
+.scr .body{flex:1;position:relative}
+.scr .dial{position:absolute;inset:0}
+.scr .ring{position:absolute;left:90px;top:0;width:300px;height:300px}
+.scr .ring svg{width:300px;height:300px;display:block}
+.scr .glow{position:absolute;left:130px;top:40px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(224,138,0,.26),transparent 70%);pointer-events:none}
+.scr .center{position:absolute;left:90px;top:14px;width:300px;height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.scr .demand{height:26px;display:flex;align-items:center;color:#E08A00}
+.scr .demand .i{width:26px;height:26px}
+.scr .big{font-size:66px;font-weight:700;line-height:1;letter-spacing:-1px}
+.scr .big small{font-size:26px;font-weight:500;color:#A8B1C4;letter-spacing:0;margin-left:2px}
+.scr .sub{font-size:27px;font-weight:600;color:#A8B1C4;display:flex;align-items:center;gap:6px;margin-top:2px}
+.scr .sub .i{width:24px;height:24px}
+.scr .sub b{font-weight:700;color:#fff}
+.scr .side{position:absolute;top:62px;width:84px;display:flex;flex-direction:column;gap:20px;align-items:center;text-align:center}
+.scr .side.l{left:6px}.scr .side.r{right:6px}
+.scr .blk{display:flex;flex-direction:column;align-items:center;gap:1px}
+.scr .blk .i{width:24px;height:24px;color:#A8B1C4}
+.scr .blk .v{font-size:20px;font-weight:600}
+.scr .blk .t{font-size:13px;color:#8791A5}
+.scr .blk .s{font-size:13px;font-weight:600}
+.scr .blk.tap{background:#1E2430;border-radius:12px;padding:8px 4px;width:84px}
+.scr .pm{position:absolute;top:244px;width:56px;height:56px;border-radius:50%;border:none;background:#2A3040;color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center}
+.scr .pm.l{left:120px}.scr .pm.r{left:304px}
+.scr .modes{position:absolute;left:0;right:0;top:300px;height:64px;display:flex;align-items:center;justify-content:center}
+.scr .seg{display:flex;background:#1E2430;border-radius:14px;padding:4px;gap:4px}
+.scr .seg button{width:104px;height:48px;border:none;border-radius:11px;background:transparent;color:#A8B1C4;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+.scr .seg button.on{background:#2F6FDE;color:#fff;font-weight:600}
+
+/* quick-панель 60px */
+.scr .quick{height:60px;flex:0 0 60px;display:flex;gap:8px;padding:6px 12px 8px}
+.scr .qc{flex:1;background:#1E2430;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;color:#8791A5;font-size:14px;min-width:0;overflow:hidden}
+.scr .qc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr .qc.on{color:#E0B020;background:#2B2A1E}
+.scr .qc.vac{color:#2FBF60;background:#1C2B25}
+.scr .qc.pau{color:#E0B020;background:#2B2A1E}
+.scr .qc.na{background:transparent;border:1.5px dashed #2A3040;color:#4B5366}
+.scr .auton{margin:6px 12px 8px;flex:1;background:#2D2416;border-radius:14px;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;color:#E08A00;font-size:13px}
+.scr .auton span{flex:1;color:#E8C48A}
+.scr .auton button{height:42px;padding:0 16px;border:none;border-radius:11px;background:#2A3040;color:#fff;font-size:14px}
+
+/* пылесос */
+.scr .vtop{display:flex;align-items:center;gap:20px;padding:10px 16px 0}
+.scr .vring{position:relative;width:120px;height:120px;flex:0 0 120px}
+.scr .vring>svg{position:absolute;inset:0;width:120px;height:120px}
+.scr .vring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.scr .vring .pct{font-size:28px;letter-spacing:-.5px;font-weight:700;line-height:1}
+.scr .vring .i{width:18px;height:18px;margin-top:3px}
+.scr .vinfo{display:flex;flex-direction:column;gap:5px}
+.scr .vst{font-size:20px;font-weight:700;display:flex;align-items:center;gap:9px}
+.scr .vst .dot{width:10px;height:10px;border-radius:50%;background:#2FBF60;flex:none}
+.scr .vst .dot.yel{background:#E0B020}
+.scr .vsub{font-size:14px;color:#A8B1C4}
+.scr .vchips{display:flex;gap:8px;margin-top:2px}
+.scr .vchips span{background:#1E2430;border-radius:10px;padding:5px 10px;font-size:13px;color:#A8B1C4;display:flex;gap:5px;align-items:center}
+.scr .vchips .i{width:15px;height:15px}
+.scr .rg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 16px 0}
+.scr .rc{height:56px;border-radius:12px;background:#1E2430;border:2px solid transparent;color:#A8B1C4;font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px}
+.scr .rc .i{width:16px;height:16px}
+.scr .rc.sel{border-color:#2F6FDE;background:#1B2745;color:#fff}
+.scr .rc.act{border-color:#2FBF60;background:#1C2B25;color:#fff}
+.scr .rc.done{color:#8791A5}
+.scr .rc.all{color:#2F6FDE}
+.scr .rc.lock{opacity:.85}
+.scr .vb{display:flex;gap:10px;padding:12px 16px 0}
+.scr .vb button{flex:1;height:56px;border:none;border-radius:14px;background:#1E2430;color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+.scr .vb button .i{width:20px;height:20px}
+.scr .vb .stop{color:#E04040}.scr .vb .dock{color:#2FBF60}.scr .vb .go{background:#2F6FDE;font-weight:600;flex:2}
+.scr .vb .pa{color:#E0B020}.scr .vb .dis{opacity:.35}
+
+/* окна: Безопасность / Отопление */
+.scr .sf{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.scr .cx{background:#1E2430;border-radius:16px;padding:12px}
+.scr .cx .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.scr .cx h3{font-size:13px;letter-spacing:.1em;color:#8791A5;font-weight:600}
+.scr .cx .h button{height:36px;padding:0 14px;border:none;border-radius:10px;background:#2A3040;color:#fff;font-size:13px}
+.scr .vrow{display:flex;gap:8px;margin-bottom:8px}
+.scr .valve{flex:1;height:52px;border-radius:12px;background:#2A3040;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:15px}
+.scr .valve .i{width:20px;height:20px;color:#A8B1C4}
+.scr .valve b{margin-left:auto;font-size:13px;font-weight:600;color:#2FBF60}
+.scr .valve.closed b{color:#E08A00}
+.scr .zg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.scr .zn{height:40px;border-radius:10px;background:#171C27;display:flex;align-items:center;gap:7px;padding:0 10px;font-size:14px;color:#A8B1C4}
+.scr .zn i{width:9px;height:9px;border-radius:50%;background:#2FBF60;flex:none}
+.scr .zn.off i{background:#8791A5}.scr .zn.bad{background:#3A1B1F;color:#fff}.scr .zn.bad i{background:#E04040}
+.scr .zn small{margin-left:auto;font-size:12px;color:#8791A5}
+.scr .air{display:flex;gap:8px}
+.scr .at{flex:1;height:62px;border-radius:12px;background:#171C27;display:flex;flex-direction:column;justify-content:center;padding:0 14px}
+.scr .at .n{font-size:13px;color:#8791A5}.scr .at .v{font-size:21px;font-weight:700;color:#2FBF60}
+.scr .at .v small{font-size:13px;font-weight:400;color:#A8B1C4;margin-left:3px}
+.scr .at.bad{background:#3A1B1F}.scr .at.bad .v{color:#E04040}
+.scr .pill.badp{background:#3A1B1F;color:#E04040}
+.scr .sfhint{text-align:center;font-size:13px;color:#8791A5;flex:none}
+.scr .holdbtn{position:relative;height:56px;border-radius:14px;background:#2A3040;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.scr .holdbtn i{position:absolute;left:0;top:0;bottom:0;background:#2F6FDE}
+.scr .holdbtn span{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.15;font-size:16px;font-weight:600}
+.scr .holdbtn small{font-size:13px;font-weight:400;color:#DCE6FF}
+.scr .rowx{display:flex;align-items:center;gap:10px;height:44px;font-size:16px}
+.scr .rowx .i{width:20px;height:20px;color:#A8B1C4}.scr .rowx span{flex:1}.scr .rowx b{font-size:15px;color:#A8B1C4;font-weight:600}
+.scr .zr{display:flex;align-items:center;gap:10px;height:40px;font-size:16px}
+.scr .zr .d{width:10px;height:10px;border-radius:50%;background:#3A4256;flex:none}.scr .zr .d.h{background:#E08A00}
+.scr .zr .nm{flex:1}.scr .zr .stt{font-size:13px;color:#8791A5;width:56px;text-align:right}.scr .zr .stt.h{color:#E08A00;font-weight:600}
+.scr .tg{width:46px;height:26px;border-radius:13px;background:#3A4256;position:relative;flex:none}
+.scr .tg i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.scr .tg.on{background:#2F6FDE}.scr .tg.on i{left:23px}
+
+/* шторка (UiShade.cpp: absolute-координаты, SHADE_H=452) */
+.scr .dimmer{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:6}
+.scr .shade{position:absolute;left:0;top:0;width:480px;height:452px;background:#171C27;border-radius:0 0 22px 22px;z-index:7;overflow:hidden}
+.scr .shade .grab{position:absolute;left:218px;top:14px;width:44px;height:5px;border-radius:3px;background:#3A4256}
+.scr .shade .r{position:absolute;left:16px;width:448px;background:#1E2430;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:12px}
+.scr .shade .r .tx{flex:1;min-width:0}.scr .shade .r .a{font-size:16px;font-weight:600}.scr .shade .r .b{font-size:13px;color:#A8B1C4}
+.scr .shade .r button{height:44px;padding:0 16px;border:none;border-radius:11px;background:#2A3040;color:#fff;font-size:14px;flex:none}
+.scr .slider{flex:1;height:12px;border-radius:6px;background:#232A38;position:relative;min-width:0}
+.scr .slider i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#2F6FDE}
+.scr .slider b{position:absolute;top:50%;width:28px;height:28px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+.scr .srow{position:absolute;left:16px;width:448px;display:flex;align-items:center;gap:12px;height:40px}
+.scr .srow .i{width:22px;height:22px;color:#A8B1C4;flex:none}
+.scr .srow .lb{flex:1;font-size:14px}
+.scr .srow button{height:40px;width:90px;border:none;border-radius:11px;background:#2A3040;color:#fff;font-size:14px;flex:none}
+.scr .tiles3{position:absolute;left:16px;width:448px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.scr .tile3{background:#1E2430;border-radius:14px;height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;color:#A8B1C4}
+.scr .tile3 .i{width:26px;height:26px;color:#fff}
+.scr .sfoot{position:absolute;left:0;width:480px;text-align:center;font-size:12px;color:#8791A5}
+
+/* Инспектор */
+.insp{display:flex;flex-direction:column;overflow:hidden}
+.insp .body{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.insp h3{font-size:16px;font-weight:800;letter-spacing:-.2px}
+.insp .lead{font-size:12.5px;color:var(--ink-3);line-height:1.45;margin-top:3px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field>label{font-size:12px;font-weight:700;color:var(--ink-2)}
+.field .hint{font-size:11.5px;color:var(--ink-3)}
+.inp{height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:9px;background:var(--panel);width:100%;min-width:0}
+/* поле выбора сущности: показывает имя, id и живое состояние */
+.ent{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);text-align:left;width:100%}
+.ent:hover{border-color:var(--acc)}
+.ent .d{width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex-shrink:0}
+.ent .d.on{background:var(--ok)}
+.ent .d.na{background:var(--danger)}
+.ent .tx{flex:1;min-width:0}
+.ent .tx b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .tx code{font:11px var(--mono);color:var(--ink-3)}
+.ent .st{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.ent.empty .tx b{color:var(--ink-3);font-weight:500}
+.ent.bad{border-color:var(--danger);background:var(--danger-soft)}
+.icons{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.icons button{aspect-ratio:1;border:1px solid var(--line);border-radius:9px;background:var(--panel);display:grid;place-items:center;color:var(--ink-2)}
+.icons button svg{width:18px;height:18px}
+.icons button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.radio{display:flex;gap:6px;flex-wrap:wrap}
+.radio button{padding:6px 11px;border:1px solid var(--line-strong);border-radius:20px;background:var(--panel);font-size:12.5px;font-weight:600}
+.radio button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.lrow{display:flex;gap:6px;align-items:center}
+.lrow .inp{flex:0 0 34%}
+.lrow .ent{flex:1;min-width:0;min-height:38px;padding:3px 8px}
+.ent .tx code{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .x{width:28px;height:28px;border:0;background:transparent;color:var(--ink-3);border-radius:7px;flex-shrink:0}
+.lrow .x:hover{color:var(--danger);background:var(--danger-soft)}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.card .ct{font-size:11px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-3)}
+.tgl{display:flex;align-items:center;gap:10px;font-size:13px}
+.tgl input{width:16px;height:16px}
+.rng{display:flex;align-items:center;gap:10px}
+.rng input{flex:1}
+.rng b{font-family:var(--mono);font-size:12px;width:44px;text-align:right}
+.note{font-size:12px;color:var(--ink-2);background:var(--acc-soft);border-radius:10px;padding:10px 12px;line-height:1.45}
+.note.bad{background:var(--danger-soft);color:var(--danger)}
+.insp .foot{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* ===== Окно выбора сущности ===== */
+.modal{position:fixed;inset:0;background:rgba(10,14,20,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal.on{display:flex}
+.sheet{background:var(--panel);border-radius:16px;width:min(560px,100%);max-height:min(640px,100%);display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.sheet .mh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.sheet .mh h2{font-size:16px}
+.sheet .mb{padding:12px 16px;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.plist{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:2px}
+.pitem{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;border:0;background:transparent;text-align:left;width:100%}
+.pitem:hover{background:var(--acc-soft)}
+.pitem .d{width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+.pitem .d.on{background:var(--ok)}.pitem .d.na{background:var(--danger)}
+.pitem .tx{flex:1;min-width:0}
+.pitem b{font-size:13.5px;display:block}
+.pitem code{font:11px var(--mono);color:var(--ink-3)}
+.pitem .ar{font-size:11.5px;color:var(--ink-3)}
+.pitem .st{font-size:12px;color:var(--ink-2)}
+.pitem.used b::after{content:' · уже используется';font-weight:400;color:var(--ink-3);font-size:11.5px}
+
+/* ===== Настройки ===== */
+.setsheet{width:min(980px,100%);height:min(640px,100%);max-height:none}
+.setbody{flex:1;min-height:0;display:grid;grid-template-columns:220px 1fr}
+.snav{border-right:1px solid var(--line);padding:10px;overflow:auto}
+.snav .g{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-3);margin:12px 8px 4px}
+.snav .g:first-child{margin-top:2px}
+.snav button{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--ink-2);font-weight:600;font-size:13.5px;text-align:left}
+.snav button.on{background:var(--acc-soft);color:var(--ink)}
+.snav button .d{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.snav button .d.off{background:var(--ink-3)}
+.spane{padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.spane h3{font-size:18px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+
+/* ===== Термостат (заглушка: вкладка остаётся как есть) ===== */
+.keep{flex:1;display:grid;place-items:center;text-align:center;color:var(--ink-3)}
+.keep b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+
+/* ===== Адаптив ===== */
+@media (max-width:1100px){.screens{grid-template-columns:250px minmax(0,1fr) 320px}}
+@media (max-width:860px){
+  html,body{overflow:auto}
+  .app{height:auto;min-height:100%}
+  /* minmax(0,1fr): лента экранов в одну строку не растягивает колонку шире экрана */
+  .screens{grid-template-columns:minmax(0,1fr)}
+  .screens>.panel{min-width:0}
+  .strip .list{flex-direction:row;overflow-x:auto}
+  .strip .grp{display:none}
+  .sitem{width:auto;flex-shrink:0}
+  .sitem .s,.sitem .drag{display:none}
+  /* высота превью — явная (не от содержимого): в альбоме экран целиком помещается */
+  .fit{flex:none;min-height:0;height:min(calc(100vw - 30px),calc(100dvh - 110px),520px)}
+  .setbody{grid-template-columns:1fr}
+  .snav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .snav .g{display:none}
+  .snav button{width:auto;flex-shrink:0}
+  .fgrid{grid-template-columns:1fr}
+  .kicker{flex-wrap:wrap;row-gap:8px}
+}
+/* ===== Инспектор на телефоне — нижняя шторка =====
+   Свёрнута до строки с названием выбранного; тап по элементу превью раскрывает
+   настройки поверх страницы, тап по затемнению или строке — сворачивает. */
+.sheetbar,.sheetdim{display:none}
+@media (max-width:860px){
+  .app{padding-bottom:72px}
+  .screens>.insp{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;max-height:min(80dvh,680px);
+    padding:0 14px calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;
+    box-shadow:0 -12px 32px rgba(20,26,33,.18);transform:translateY(calc(100% - 64px));transition:transform .24s ease}
+  .screens>.insp.open{transform:none}
+  .sheetbar{display:flex;align-items:center;gap:10px;flex-shrink:0;width:100%;height:64px;padding:8px 2px 0;
+    border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;position:relative}
+  .sheetbar .grab{position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line-strong)}
+  .sheetbar .t{flex:1;min-width:0;display:flex;flex-direction:column}
+  .sheetbar b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheetbar small{font-size:12px;color:var(--ink-3)}
+  .sheetbar .chev{width:32px;height:32px;border-radius:50%;background:var(--panel-2);display:grid;place-items:center;color:var(--ink-2);flex-shrink:0;transition:transform .24s}
+  .sheetbar .chev svg{width:18px;height:18px;display:block}
+  .insp.open .sheetbar .chev{transform:rotate(180deg)}
+  .insp .body>div:first-child>h3{display:none}
+  .screens>.insp:not(.open) .body,.screens>.insp:not(.open) .foot{visibility:hidden}
+  .sheetdim{display:block;position:fixed;inset:0;z-index:39;background:rgba(20,26,33,.35);opacity:0;pointer-events:none;transition:opacity .2s}
+  .sheetdim.on{opacity:1;pointer-events:auto}
+}
+/* Телефон в альбоме: сервисы уходят в шапку, строка остаётся (в ней вкладки) (nw-base) */
+@media (max-width:1199px) and (orientation:landscape) and (max-height:429px){
+  .masthead{height:40px;padding:0 10px;gap:8px}
+  .brand .chip,.up{display:none}
+  .kicker .svcs,.kicker .tf,.kicker .rule{display:none}
+  .show-land{display:inline-flex!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Шапка и полоса сервисов — как в проекте. HA добавлен в список сервисов (был на вкладке «Дом»). -->
+  <header class="masthead">
+    <div class="brand"><div class="mt">Панель</div><span class="chip">v0.9 · PanelKitchen</span></div>
+    <div class="spacer"></div>
+    <div class="right">
+      <span class="up" title="Время непрерывной работы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>2 д 4 ч</span>
+      <span class="svcs show-land">
+        <button class="svc on" type="button" data-svc="ha"><i></i><span class="lbl">HA</span></button>
+        <button class="svc on" type="button" data-svc="mqtt"><i></i><span class="lbl">MQTT</span></button>
+        <button class="svc on" type="button" data-svc="ntp"><i></i><span class="lbl">NTP</span></button>
+        <button class="svc on" type="button" data-svc="ftp"><i></i><span class="lbl">FTP</span></button>
+      </span>
+      <button class="icbtn" id="themeBtn" title="Тема"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="icbtn" title="Журнал"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
+      <button class="icbtn" id="setBtn" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+  </header>
+
+  <!-- Полоса под шапкой: слева вкладки Термостат/Экраны, справа сервисы и часы -->
+  <div class="kickbar"><div class="kicker">
+    <div class="seg" id="tabs"><button data-t="thermo">Термостат</button><button data-t="screens" class="on">Экраны</button></div>
+    <span class="rule"></span>
+    <span class="svcs">
+      <button class="svc on" type="button" data-svc="ha"><i></i><span class="lbl">HA</span></button>
+      <button class="svc on" type="button" data-svc="mqtt"><i></i><span class="lbl">MQTT</span></button>
+      <button class="svc on" type="button" data-svc="ntp"><i></i><span class="lbl">NTP</span></button>
+      <button class="svc on" type="button" data-svc="ftp"><i></i><span class="lbl">FTP</span></button>
+    </span>
+    <span class="tf">20:42</span>
+  </div></div>
+
+  <div class="main" id="v_thermo" style="display:none">
+    <div class="keep"><div><b>Вкладка «Термостат» — без изменений</b>дуга уставки, режимы, график за 24 часа, статистика обогрева</div></div>
+  </div>
+
+  <div class="main" id="v_screens">
+    <!-- Сводка: счётчик сущностей (лимит кэша HA), проблемы, сохранение -->
+    <div class="toprow">
+      <span class="stat">Сущностей <b id="sCnt">0/96</b></span>
+      <span class="stat bad" id="sBadWrap">Проблем <b id="sBad">0</b></span>
+      <div class="spacer"></div>
+      <span class="dirty" id="dirty">● не сохранено</span>
+      <!-- Заново спросить у HA список устройств и состояния, без перезагрузки страницы -->
+      <button class="btn sm" id="reloadBtn" title="Заново получить из Home Assistant список устройств и их состояния">↻ Обновить из HA</button>
+      <button class="btn sm" id="undoBtn">Отменить</button>
+      <button class="btn sm primary" id="saveBtn">Сохранить и применить</button>
+    </div>
+
+    <div class="screens">
+      <!-- 1. Лента экранов: порядок = порядок свайпа на панели -->
+      <section class="panel strip">
+        <div class="list" id="strip"></div>
+        <div class="addrow"><button class="btn sm" id="addTh">+ термостат</button><button class="btn sm" id="addVac">+ пылесос</button></div>
+      </section>
+
+      <!-- 2. Превью экрана 480×480: элементы кликабельны -->
+      <section class="panel stage">
+        <div class="bar">
+          <span class="ttl" id="stTtl">—</span><span class="sub" id="stSub"></span>
+          <div class="spacer"></div>
+          <button class="btn sm" id="showBtn" title="Панель перейдёт на этот экран">Показать на панели</button>
+          <button class="btn sm" id="shotBtn" title="GET /api/screenshot.bmp">Снимок с панели</button>
+        </div>
+        <div class="fit" id="fit"><div class="bezel"><div class="scrwrap" id="scrwrap"><div class="scr" id="scr"></div></div></div></div>
+        <div class="hintline">Нажмите на элемент экрана, чтобы настроить его. Красный «!» — сущность недоступна или не найдена в HA.</div>
+      </section>
+
+      <!-- 3. Инспектор выбранного элемента -->
+      <!-- На телефоне — нижняя шторка (см. стили «Инспектор на телефоне») -->
+      <section class="panel insp" id="inspSheet">
+        <button class="sheetbar" type="button" id="sheetBar"><span class="grab"></span><span class="t"><b id="sheetTtl">Настройка</b><small id="sheetSub">нажмите, чтобы настроить</small></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></span></button>
+        <div class="body" id="insp"></div><div class="foot" id="inspFoot"></div>
+      </section>
+    </div>
+    <div class="sheetdim" id="sheetDim"></div>
+  </div>
+</div>
+
+<!-- Выбор сущности HA: поиск, фильтр по домену, живое состояние -->
+<div class="modal" id="pick">
+  <div class="sheet">
+    <div class="mh"><h2>Выбрать сущность</h2><div class="spacer"></div><button class="icbtn" data-close="pick">✕</button></div>
+    <div class="mb">
+      <input class="inp" id="pSearch" placeholder="Поиск: имя, entity_id, помещение…" autocomplete="off">
+      <div class="radio" id="pDom"></div>
+      <div class="plist" id="pList"></div>
+      <div class="lrow" style="justify-content:space-between"><button class="btn sm ghost" id="pClear">Очистить поле</button><span class="stat">Список и состояния — из кэша панели (/api/panel/entities)</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Настройки: только «как работает устройство» -->
+<div class="modal" id="settings">
+  <div class="sheet setsheet">
+    <div class="mh"><h2>Настройки</h2><span class="chip">PanelKitchen · 192.168.7.42</span><div class="spacer"></div><button class="icbtn" data-close="settings">✕</button></div>
+    <div class="setbody"><nav class="snav" id="snav"></nav><div class="spane" id="spane"></div></div>
+  </div>
+</div>
+
+<!-- спрайт иконок превью (как в ui-mockup-v2.html) -->
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.4" class="dot" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 5-2.6"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.4" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+  <symbol id="i-therm" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+  <symbol id="i-boiler" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M9 7h6"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z"/><path d="M12 22v-3"/></symbol>
+  <symbol id="i-cloudsun" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.95 12.65a4 4 0 0 0-5.93-4.13"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></symbol>
+  <symbol id="i-vac" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-area" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/><path d="M12 11v4M12 18h.01"/></symbol>
+</defs></svg>
+
+<script>
+/* ===================== Иконки ===================== */
+const I = {
+  bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  tree:'<path d="M12 2l5 7h-3l4 6h-4l3 4H7l3-4H6l4-6H7z"/><path d="M12 19v3"/>',
+  power:'<path d="M12 3v9"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  vac:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/>',
+  fan:'<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s3 4-2 7M14 12c4 0 7 1 7 4s-4 3-7-2M12 14c0 4-1 7-4 7s-3-4 2-7M10 12c-4 0-7-1-7-4s4-3 7 2"/>',
+  therm:'<path d="M14 4a2 2 0 0 0-4 0v9.1a4 4 0 1 0 4 0z"/><path d="M12 9v5"/>',
+  shield:'<path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7z"/>',
+  flame:'<path d="M12 3s5 4.5 5 9a5 5 0 0 1-10 0c0-2.2 1-3.8 2-5 .4 2 1.5 2.6 1.5 2.6S12 6 12 3z"/>',
+  shade:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/>',
+  wifi:'<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
+  cloud:'<path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7z"/>',
+};
+const svg = (n, sw=2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
+const QUICK_ICONS = ['bulb','tree','power','sun','moon','lock','vac','fan'];
+// иконки превью — из спрайта устройства (одноцветные, как в LVGL)
+const ic = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24"><use href="#i-${n}"/></svg>`;
+
+/* ===================== Заглушка: сущности HA (на устройстве — /api/panel/entities) ===================== */
+// st: строка состояния; on: true/false; na: недоступна
+const HA = [
+  {id:'climate.wbr3',               n:'Термостат кухни (WBR3)', a:'Кухня',   st:'нагрев · 22°', on:true},
+  {id:'climate.bedroom',            n:'Термостат спальни',     a:'Спальня', st:'21,5°',         on:false},
+  {id:'climate.living',             n:'Термостат гостиной',    a:'Гостиная',st:'недоступен',    na:true},
+  {id:'light.kitchen_apron',        n:'Подсветка',             a:'Кухня',   st:'вкл',           on:true},
+  {id:'light.kitchen_main',         n:'Люстра',                a:'Кухня',   st:'выкл'},
+  {id:'switch.xmas_tree',           n:'Ёлка',                  a:'Гостиная',st:'недоступна',    na:true},
+  {id:'light.hall',                 n:'Свет коридор',          a:'Коридор', st:'выкл'},
+  {id:'light.bedroom',              n:'Свет спальня',          a:'Спальня', st:'вкл',           on:true},
+  {id:'switch.bedroom_lamp',        n:'Ночник',                a:'Спальня', st:'выкл'},
+  {id:'vacuum.roborock_s5_max',     n:'Roborock S5 Max',       a:'Коридор', st:'на базе · 100%'},
+  {id:'button.roborock_segment_16', n:'Спальня',               a:'Пылесос', st:'—'},
+  {id:'button.roborock_segment_17', n:'Кухня',                 a:'Пылесос', st:'—'},
+  {id:'button.roborock_segment_18', n:'Коридор',               a:'Пылесос', st:'—'},
+  {id:'button.roborock_segment_19', n:'Гостиная',              a:'Пылесос', st:'—'},
+  {id:'weather.home',               n:'Погода дом',            a:'Улица',   st:'+4 °C, облачно'},
+  {id:'switch.boiler',              n:'Котёл',                 a:'Котельная',st:'вкл',          on:true},
+  {id:'select.boiler_mode',         n:'Режим котла',           a:'Котельная',st:'Зима'},
+  {id:'binary_sensor.heat_kitchen', n:'Кухня греет',           a:'Котельная',st:'да',           on:true},
+  {id:'switch.zone_kitchen',        n:'Зона кухня',            a:'Котельная',st:'вкл',          on:true},
+  {id:'binary_sensor.heat_bedroom', n:'Спальня греет',         a:'Котельная',st:'нет'},
+  {id:'switch.zone_bedroom',        n:'Зона спальня',          a:'Котельная',st:'вкл',          on:true},
+  {id:'binary_sensor.leak_input',   n:'Протечка ввод',         a:'Котельная',st:'сухо'},
+  {id:'switch.leak_mon_input',      n:'Мониторинг ввод',       a:'Котельная',st:'вкл',          on:true},
+  {id:'binary_sensor.leak_kitchen', n:'Протечка кухня',        a:'Кухня',   st:'сухо'},
+  {id:'switch.valve_input',         n:'Кран ввод',             a:'Котельная',st:'открыт',       on:true},
+  {id:'button.leak_reset',          n:'Сброс тревоги',         a:'Котельная',st:'—'},
+  {id:'sensor.co_level',            n:'Угарный газ',           a:'Котельная',st:'3 ppm'},
+  {id:'sensor.co_status',           n:'CO статус',             a:'Котельная',st:'Норма'},
+  {id:'sensor.gas_level',           n:'Метан',                 a:'Кухня',   st:'0 %'},
+  {id:'binary_sensor.gas_alarm',    n:'Метан тревога',         a:'Кухня',   st:'нет'},
+];
+const haById = id => HA.find(e => e.id === id);
+
+/* ===================== Модель: то же, что /panel.json ===================== */
+const START = {
+  header:{outdoor:'weather.home', boiler:'switch.boiler'},
+  tiles:[
+    {name:'Коридор', type:'vacuum', quick:[{entity:'light.hall',name:'',icon:'bulb'},{},{}]},
+    {name:'Кухня', type:'thermostat', climate:'', start:true, quick:[
+      {entity:'light.kitchen_apron',name:'',icon:'bulb'},{entity:'light.kitchen_main',name:'',icon:'bulb'},{entity:'switch.xmas_tree',name:'',icon:'tree'}]},
+    {name:'Спальня', type:'thermostat', climate:'climate.bedroom', quick:[{entity:'light.bedroom',name:'',icon:'bulb'},{entity:'switch.bedroom_lamp',name:'',icon:'moon'},{}]},
+  ],
+  vacuum:{entity:'vacuum.roborock_s5_max', rooms:[
+    {name:'Спальня',button:'button.roborock_segment_16'},{name:'Кухня',button:'button.roborock_segment_17'},
+    {name:'Коридор',button:'button.roborock_segment_18'},{name:'Гостиная',button:'button.roborock_segment_19'}]},
+  heating:{boiler:'switch.boiler', mode:'select.boiler_mode', zones:[
+    {name:'Кухня',entity:'binary_sensor.heat_kitchen',toggle:'switch.zone_kitchen'},
+    {name:'Спальня',entity:'binary_sensor.heat_bedroom',toggle:'switch.zone_bedroom'}]},
+  safety:{zones:[
+    {name:'Ввод',entity:'binary_sensor.leak_input',toggle:'switch.leak_mon_input'},
+    {name:'Кухня',entity:'binary_sensor.leak_kitchen',toggle:''}],
+    valves:[{name:'Ввод',entity:'switch.valve_input'}],
+    reset:'button.leak_reset', coLevel:'sensor.co_level', coStatus:'sensor.co_status', gasLevel:'sensor.gas_level', gasAlarm:'binary_sensor.gas_alarm'},
+  shade:{brightness:70, dimBrightness:3, dimSec:15, smoothPages:true, returnStart:true},
+};
+let M = JSON.parse(JSON.stringify(START));
+let sel = {screen:'t1', el:'tile'};   // выбранный экран и элемент на нём
+let dirty = false;
+
+/* Путь вида 'tiles.1.quick.0.entity' → чтение/запись в модели */
+const getP = p => p.split('.').reduce((o,k) => o==null ? o : o[k], M);
+function setP(p, v){
+  const ks = p.split('.'); let o = M;
+  ks.slice(0,-1).forEach(k => o = o[k]);
+  o[ks[ks.length-1]] = v;
+  dirty = true; renderAll();
+}
+const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ===================== Проверка сущностей ===================== */
+// Собирает все используемые entity_id с указанием, на каком экране и элементе они стоят
+function usedEntities(){
+  const u = [];
+  const add = (id, scr, el) => { if (id) u.push({id, scr, el}); };
+  add(M.header.outdoor,'*','wifi'); add(M.header.boiler,'*','boiler');
+  M.tiles.forEach((t,i) => {
+    add(t.climate,'t'+i,'dial');
+    t.quick.forEach((q,j) => add(q.entity,'t'+i,'q'+j));
+    if (t.type==='vacuum'){ add(M.vacuum.entity,'t'+i,'vac'); M.vacuum.rooms.forEach(r => add(r.button,'t'+i,'rooms')); }
+  });
+  const H = M.heating, S = M.safety;
+  add(H.boiler,'heat','boiler'); add(H.mode,'heat','boiler'); H.zones.forEach(z => { add(z.entity,'heat','zones'); add(z.toggle,'heat','zones'); });
+  S.valves.forEach(v => add(v.entity,'sec','valves'));
+  S.zones.forEach(z => { add(z.entity,'sec','valves'); add(z.toggle,'sec','valves'); });
+  ['reset','coLevel','coStatus','gasLevel','gasAlarm'].forEach(k => add(S[k],'sec','air'));
+  return u;
+}
+const isBad = id => { const e = haById(id); return !e || e.na; };
+const badOn = (scr, el) => usedEntities().some(u => (u.scr===scr || u.scr==='*') && (!el || u.el===el) && isBad(u.id));
+
+/* ===================== Лента экранов ===================== */
+function screenList(){
+  const L = M.tiles.map((t,i) => ({
+    id:'t'+i, grp:'Экраны · свайп', ico: t.type==='vacuum' ? 'vac' : 'therm', name:t.name,
+    sub: t.type==='vacuum' ? 'Пылесос' : (t.climate ? t.climate : 'Свой · SHT41 + реле'),
+    star:t.start, drag:true}));
+  L.push({id:'sec',  grp:'Окна', ico:'shield', name:'Безопасность', sub:'тап по щиту в шапке'});
+  L.push({id:'heat', grp:'Окна', ico:'flame',  name:'Отопление',    sub:'тап по котлу в шапке'});
+  L.push({id:'shade',grp:'Окна', ico:'shade',  name:'Шторка',       sub:'свайп вниз от шапки'});
+  return L;
+}
+function renderStrip(){
+  let g = '', h = '';
+  screenList().forEach(s => {
+    if (s.grp !== g){ g = s.grp; h += `<div class="grp">${g}</div>`; }
+    const bad = badOn(s.id) ? '<span class="bad" title="Есть проблемы"></span>' : '';
+    h += `<button class="sitem${sel.screen===s.id?' on':''}" data-s="${s.id}" ${s.drag?'draggable="true"':''}>
+      <span class="ico">${svg(s.ico)}</span>
+      <span class="t"><span class="n">${esc(s.name)}${s.star?'<span class="star" title="Стартовый">★</span>':''}</span><span class="s">${esc(s.sub)}</span></span>
+      ${bad}${s.drag?'<span class="drag" title="Перетащите, чтобы изменить порядок">⋮⋮</span>':''}</button>`;
+  });
+  strip.innerHTML = h;
+  strip.querySelectorAll('.sitem').forEach(b => {
+    b.onclick = () => { sel = {screen:b.dataset.s, el: b.dataset.s[0]==='t' ? 'tile' : 'window'}; renderAll(); setSheet(false); };
+    // Перетаскивание меняет порядок свайпа
+    if (b.draggable){
+      b.ondragstart = e => e.dataTransfer.setData('text', b.dataset.s);
+      b.ondragover = e => { e.preventDefault(); b.classList.add('dragover'); };
+      b.ondragleave = () => b.classList.remove('dragover');
+      b.ondrop = e => {
+        e.preventDefault();
+        const from = +e.dataTransfer.getData('text').slice(1), to = +b.dataset.s.slice(1);
+        const [t] = M.tiles.splice(from,1); M.tiles.splice(to,0,t);
+        sel = {screen:'t'+to, el:'tile'}; dirty = true; renderAll();
+      };
+    }
+  });
+}
+
+/* ===================== Превью экрана 480×480 ===================== */
+const Z = (el, cls, style, inner) =>
+  `<div class="z ${cls}${sel.el===el?' sel':''}${badOn(sel.screen,el)?' err':''}" data-el="${el}" style="${style}">${inner}</div>`;
+
+// Шапка устройства: wifi + щит (кнопка Безопасность), переключатель комнат ‹ имя ›, часы+дата
+function headerHtml(title, idx){
+  const out = haById(M.header.outdoor), bo = haById(M.header.boiler);
+  const prev = idx>0 ? M.tiles[idx-1].name : '', next = idx<M.tiles.length-1 ? M.tiles[idx+1].name : '';
+  const secBad = badOn('sec');
+  const shCls = secBad ? 'warn' : 'ok';
+  // щит зелёный норма, оранжевый отключена защита, красный тревога — тап → «Безопасность»
+  return Z('wifi','hd','position:absolute;left:0;top:0;right:0;height:56px;z-index:5', `
+    <div class="st">${ic('wifi','ok')}${Z('shield','shb','',' '+ic('shield',shCls))}</div>
+    <div class="sw"><span class="n">${prev?'‹ '+esc(prev):''}</span><span class="c">${esc(title)}</span><span class="n">${next?esc(next)+' ›':''}</span></div>
+    <div class="tm">20:42<small>Ср 14 окт</small></div>`);
+}
+
+// Быстрая панель (3 ячейки)
+function quickHtml(t, ti){
+  return t.quick.map((q,j) => {
+    const e = haById(q.entity);
+    let cls = 'qc', inner;
+    if (!q.entity){ cls += ' na'; inner = ic(q.icon||'bulb')+'<span>—</span>'; }
+    else if (!e || e.na) { cls += ' na'; inner = ic(q.icon||'bulb')+'<span>'+esc(q.name || (e?e.n:'нет в HA'))+'</span>'; }
+    else if (e.on) { cls += ' on'; inner = ic(q.icon||'bulb')+'<span>'+esc(q.name || e.n)+'</span>'; }
+    else { inner = ic(q.icon||'bulb')+'<span>'+esc(q.name || e.n)+'</span>'; }
+    return Z('q'+j, cls, `left:${12+j*156}px;top:420px;width:148px;height:52px;position:absolute;z-index:1`, inner);
+  }).join('');
+}
+
+// Дайял: кольцо 300×300, центр, боковые блоки, ± кнопки, режимы
+function dialHtml(t){
+  const set = 22.5, f = (set-5)/30;
+  const R=118, C=150;
+  const A = a => 135 + 270*a;                    // угол: старт 135° (слева внизу)
+  const P = a => [C + R*Math.cos(a*Math.PI/180), C + R*Math.sin(a*Math.PI/180)];
+  const arc = (f0,f1) => { const a=P(A(f0)), b=P(A(f1));
+    return `M${a[0].toFixed(1)} ${a[1].toFixed(1)}A${R} ${R} 0 ${(f1-f0)*270>180?1:0} 1 ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; };
+  const ent = t.climate ? haById(t.climate) : null;
+  const cur = t.climate ? (ent && !ent.na ? '21,4' : '—') : '21,8';
+  const heat = false; // запрос тепла (демо)
+  const out = haById(M.header.outdoor);
+  const bo = haById(M.header.boiler);
+  const boState = bo && bo.on ? 'on' : 'off';
+  const boTxt = {on:['греет','var(--orange)'], off:['выкл','var(--dim)']}[boState];
+  const p1 = P(A(f));
+  return Z('dial','dial','left:0;top:56px;width:480px;height:300px;position:absolute;z-index:1', `
+    ${heat?'<div class="glow"></div>':''}
+    <div class="ring">
+      <svg viewBox="0 0 300 300">
+        <path d="${arc(0,1)}" fill="none" stroke="#232A38" stroke-width="18" stroke-linecap="round"/>
+        <path d="${arc(0,Math.max(f,0.001))}" fill="none" stroke="hsl(152,62%,48%)" stroke-width="18" stroke-linecap="round"/>
+        <circle cx="${p1[0].toFixed(1)}" cy="${p1[1].toFixed(1)}" r="12" fill="#fff" stroke="hsl(152,58%,40%)" stroke-width="4"/>
+      </svg>
+    </div>
+    <div class="center">
+      ${heat?`<div class="demand">${ic('flame')}</div>`:''}
+      <div class="big" style="color:hsl(150,62%,58%)">22.5<small>°C</small></div>
+      <div class="sub">${ic('therm')}<b>${cur}°</b></div>
+    </div>
+    <div class="side l">
+      <div class="blk">${ic('drop')}<span class="v">45%</span><span class="s ok">комфорт</span></div>
+      <div class="blk">${ic('cloudsun')}<span class="v">${out?'+4°':'—'}</span><span class="t">улица</span></div>
+    </div>
+    <div class="side r">
+      <div class="blk tap">${ic('boiler', boState==='on'?'warn':'')}<span class="t">котёл</span><span class="s" style="color:${boTxt[1]}">${boTxt[0]}</span></div>
+      <div class="blk">${ic('clock')}<span class="t">до 22:00</span><span class="v" style="font-size:18px">19.0°</span></div>
+    </div>
+    <button class="pm l" data-pm="minus">−</button>
+    <button class="pm r" data-pm="plus">+</button>`)
+    + Z('modes','modes','left:0;top:356px;width:480px;height:64px;position:absolute;z-index:1',
+      `<div class="seg"><button class="on">Ручной</button><button>Авто</button><button>Эко</button></div>`);
+}
+
+// Пылесос: кольцо батареи, статус, чипы, комнаты 4×2, кнопки
+function vacHtml(){
+  const rooms = M.vacuum.rooms;
+  const sel = [1]; // демо: выбрана 2-я комната
+  const vacEnt = haById(M.vacuum.entity);
+  return Z('vac','vtop','left:0;top:56px;width:480px;height:140px;position:absolute;z-index:1', `
+    <div class="vring">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#232A38" stroke-width="11"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#2FBF60" stroke-width="11" stroke-linecap="round" stroke-dasharray="326 327" transform="rotate(-90 60 60)"/>
+      </svg>
+      <div class="in"><div class="pct">100%</div>${ic('batt','ok')}</div>
+    </div>
+    <div class="vinfo">
+      <div class="vst"><span class="dot static"></span>На базе</div>
+      <div class="vsub">${vacEnt?vacEnt.n:'пылесос не выбран'}</div>
+      <div class="vsub">Последняя уборка:</div>
+      <div class="vchips"><span>${ic('clock')}18 мин</span><span>${ic('area')}12 м²</span></div>
+    </div>`)
+    + Z('rooms','rg','left:0;top:204px;width:480px;position:absolute;z-index:1', `
+      ${rooms.map((r,i)=>`<div class="rc ${sel.includes(i)?'sel':''}">${sel.includes(i)?ic('check'):''}${esc(r.name)}</div>`).join('')}
+      ${sel.length===rooms.length?`<div class="rc sel">${ic('check')}Все</div>`:`<div class="rc all">Все</div>`}`)
+    + Z('btns','vb','left:0;top:340px;width:480px;position:absolute;z-index:1', `
+      <button class="dock dis">${ic('home')}Домой</button>
+      <button class="go">${ic('play')}${sel.length?'Пуск ('+sel.length+')':'Убрать везде'}</button>`);
+}
+
+// Окно Безопасность (как в ui-mockup-v2.html / UiSecurity.cpp):
+// заголовок back+title+pill, карточка ВОДА (2 крана + зоны 3×2), карточка ВОЗДУХ, подсказка/удержание
+function secHtml(){
+  const S = M.safety;
+  const leak = !!(haById(S.reset) && haById(S.reset).na); // демо: тревога
+  const valves = S.valves.map(v=>{
+    const e = haById(v.entity);
+    const closed = leak || !(e && e.on);
+    return `<div class="valve ${closed?'closed':''}">${ic('drop')}${esc(v.name)}<b>${closed?'закрыт':'открыт'}</b></div>`;
+  }).join('');
+  // 6 зон: 3×2, как в прошивке (ok / off серая+выкл / bad тревога)
+  const zoneNames = ['Ввод','Бак','Кухня','Ванная','Стиралка','Туалет'];
+  const zones = zoneNames.map((n,i)=>{
+    const z = S.zones[i];
+    const e = z ? haById(z.entity) : null;
+    const toggle = z && z.toggle ? haById(z.toggle) : null;
+    // off: датчик есть, но мониторинг выключен; bad: нет связи/тревога
+    const off = toggle && !toggle.on;
+    const bad = !e || e.na;
+    const cls = bad ? 'bad' : (off ? 'off' : '');
+    return `<div class="zn ${cls}"><i></i>${esc(z ? z.name : n)}${off&&!bad?'<small>выкл</small>':''}</div>`;
+  }).join('');
+  const co = haById(S.coLevel), gas = haById(S.gasLevel);
+  const coBad = !co || co.na, gasBad = !gas || gas.na;
+  return Z('back','hd','left:0;top:0;width:480px;height:56px;position:absolute;z-index:5',
+      `<button class="back">‹</button><div class="ttl">Безопасность</div>
+       <span class="pill ok">${ic('check')}В норме</span>`)
+    + Z('valves','sf','left:0;top:56px;width:480px;position:absolute;z-index:1', `
+      <div class="cx">
+        <div class="h"><h3>ВОДА</h3><button>Сброс тревоги</button></div>
+        <div class="vrow">${valves}</div>
+        <div class="zg">${zones}</div>
+      </div>
+      <div class="cx">
+        <div class="h"><h3>ВОЗДУХ</h3></div>
+        <div class="air">
+          <div class="at ${coBad?'bad':''}"><span class="n">Угарный газ (CO)</span><span class="v">${co?co.st.split(' ')[0]:'—'}<small>ppm</small></span></div>
+          <div class="at ${gasBad?'bad':''}"><span class="n">Метан (CH₄)</span><span class="v">${gas?gas.st.split(' ')[0]:'0'}<small>%</small></span></div>
+        </div>
+      </div>
+      <div class="sfhint">Тап по зоне — включить/выключить защиту</div>`);
+}
+
+// Окно Отопление (как в ui-mockup-v2.html): заголовок, котёл+режим, зоны с тумблерами
+function heatHtml(){
+  const H = M.heating;
+  const bo = haById(H.boiler);
+  const modeEnt = haById(H.mode);
+  const zones = H.zones.map(z=>{
+    const e = haById(z.entity);
+    const heat = e && e.on;
+    const tg = haById(z.toggle);
+    return `<div class="zr"><span class="d ${heat?'h':''}"></span><span class="nm">${esc(z.name)}</span><span class="stt ${heat?'h':''}">${heat?'греет':tg&&tg.on?'ждёт':'выкл'}</span><span class="tg ${tg&&tg.on?'on':''}"><i></i></span></div>`;
+  }).join('');
+  const anyHeat = H.zones.some(z => { const e = haById(z.entity); return e && e.on; });
+  return Z('back','hd','left:0;top:0;width:480px;height:56px;position:absolute;z-index:5',
+      `<button class="back">‹</button><div class="ttl">Отопление</div>
+       <span class="pill heatp">${ic('flame')}${anyHeat?'Греет':'Покой'}</span>`)
+    + Z('boiler','sf','left:0;top:56px;width:480px;position:absolute;z-index:1', `
+      <div class="cx">
+        <div class="rowx">${ic('boiler')}<span>Котёл</span><span class="tg ${bo&&bo.on?'on':''}"><i></i></span></div>
+        <div class="rowx">${ic('clock')}<span>Режим</span><b>${modeEnt?esc(modeEnt.st):'AUTO'} ›</b></div>
+      </div>
+      <div class="cx">
+        <div class="h"><h3>ЗОНЫ</h3></div>
+        ${zones}
+      </div>
+      <div class="sfhint">Переключатель — термостат зоны вкл/выкл</div>`);
+}
+
+// Шторка настроек (UiShade.cpp: ROW1_Y=31, ROW2_Y=103, ROW2B_Y=143, ROW3_Y=183, ROW4_Y=231, ROW5_Y=279, TILES_Y=327, FOOT_Y=409; кнопки строк 40 px, шаг 48)
+// Сеть — та, к которой подключена панель (имя, сигнал, IP); футер — сетевое имя · версия · HA.
+function shadeHtml(){
+  const s = M.shade;
+  const dimLbl = s.dimSec<=0 ? 'Выкл' : (s.dimSec%60===0 ? (s.dimSec/60)+' мин' : s.dimSec+' с');
+  return `<div class="dimmer"></div>`
+    + Z('wifi','shade','left:0;top:0;width:480px;height:452px;position:absolute;z-index:7', `
+      <div class="grab"></div>
+      <div class="r" style="top:31px;height:64px">${ic('wifi','ok')}<div class="tx"><div class="a">RT-AC66</div><div class="b">−58 дБм · 192.168.7.139</div></div><button>Сменить</button></div>
+      <div class="r" style="top:103px;height:32px">${ic('sun')}<div class="slider"><i style="width:${s.brightness}%"></i><b style="left:${s.brightness}%"></b></div><span style="width:44px;text-align:right;font-size:15px">${s.brightness}%</span></div>
+      <div class="r" style="top:143px;height:32px">${ic('moon')}<div class="slider"><i style="width:${s.dimBrightness}%"></i><b style="left:${s.dimBrightness}%"></b></div><span style="width:44px;text-align:right;font-size:15px">${s.dimBrightness}%</span></div>
+      <div class="srow" style="top:179px">${ic('moon')}<span class="lb">Погасить экран</span><button>${dimLbl}</button></div>
+      <div class="srow" style="top:227px">${ic('area')}<span class="lb">Листание страниц</span><button>${s.smoothPages?'Плавно':'Быстро'}</button></div>
+      <div class="srow" style="top:275px">${ic('home')}<span class="lb">Возврат на стартовый экран</span><button>${s.returnStart?'Вкл':'Выкл'}</button></div>
+      <div class="tiles3" style="top:327px">
+        <div class="tile3">${ic('lock')}Блок. 30 с</div>
+        <div class="tile3">${ic('moon')}Ночной</div>
+        <div class="tile3">${ic('power')}Перезагрузка</div>
+      </div>
+      <div class="sfoot" style="top:411px">PanelKitchen · v1.225 · HA: подключён</div>`);
+}
+function renderStage(){
+  const s = sel.screen;
+  let h = '', ttl = '', sub = '';
+  if (s[0]==='t'){
+    const i = +s.slice(1), t = M.tiles[i];
+    ttl = t.name; sub = (t.type==='vacuum' ? 'пылесос' : 'термостат') + ` · ${i+1} из ${M.tiles.length}` + (t.start?' · стартовый':'');
+    h = headerHtml(t.name, i) + (t.type==='vacuum' ? vacHtml() : dialHtml(t)) + quickHtml(t, i);
+    h = Z('tile','','position:absolute;left:0;top:0;width:100%;height:100%;background:transparent;z-index:0','') + h; // зона тайла для общего выбора (клик по фону)
+  } else if (s==='sec'){ ttl='Безопасность'; sub='окно · вода и воздух'; h = secHtml(); }
+  else if (s==='heat'){ ttl='Отопление'; sub='окно · котёл и зоны'; h = heatHtml(); }
+  else { ttl='Шторка'; sub='свайп вниз · яркость, сеть'; h = shadeHtml(); }
+  stTtl.textContent = ttl; stSub.textContent = sub;
+  scr.innerHTML = h;
+  scr.querySelectorAll('.z').forEach(z => z.onclick = e => {
+    e.stopPropagation();
+    sel.el = z.dataset.el; renderAll(); setSheet(true);   // телефон: настройка сразу поверх превью
+  });
+  scr.onclick = () => { sel.el = s[0]==='t' ? 'tile' : 'window'; renderAll(); setSheet(true); };
+  fitScreen();
+}
+// Масштаб 480×480 под доступное место
+function fitScreen(){
+  const r = fit.getBoundingClientRect();
+  const k = Math.max(.4, Math.min((r.width-40)/480, (r.height-40)/480, 1.2));
+  scr.style.transform = `scale(${k})`;
+  scrwrap.style.width = scrwrap.style.height = (480*k)+'px';
+}
+addEventListener('resize', () => { fitScreen(); if (sheetOpen && !isSheet()) setSheet(false); });
+
+/* Инспектор-шторка на телефоне (≤860 px) */
+var sheetOpen = false;   // var: renderAll() при старте вызывает sheetTitle() раньше этой строки
+function isSheet(){ return matchMedia('(max-width:860px)').matches; }
+function setSheet(open){
+  sheetOpen = !!open && isSheet();
+  inspSheet.classList.toggle('open', sheetOpen);
+  sheetDim.classList.toggle('on', sheetOpen);
+  sheetTitle();
+}
+function sheetTitle(){
+  const hh = insp.querySelector('h3');
+  sheetTtl.textContent = hh ? hh.textContent : 'Настройка';
+  sheetSub.textContent = sheetOpen ? 'нажмите, чтобы свернуть' : 'нажмите, чтобы настроить';
+}
+sheetBar.onclick = () => setSheet(!sheetOpen);
+sheetDim.onclick = () => setSheet(false);
+
+/* ===================== Инспектор ===================== */
+// Поле сущности: кнопка с именем, id и состоянием; по клику — окно выбора
+function entField(label, path, doms, hint){
+  const id = getP(path), e = id ? haById(id) : null;
+  const cls = !id ? ' empty' : (!e || e.na ? ' bad' : '');
+  const dot = !id ? '' : (!e || e.na ? 'na' : (e.on ? 'on' : ''));
+  return `<div class="field">${label?`<label>${label}</label>`:''}
+    <button class="ent${cls}" data-pick="${path}" data-doms="${doms}">
+      <span class="d ${dot}"></span>
+      <span class="tx"><b>${id ? esc(e ? e.n : 'не найдена в HA') : 'не выбрано — нажмите, чтобы выбрать'}</b>${id?`<code>${esc(id)}</code>`:''}</span>
+      <span class="st">${e ? esc(e.st) : ''}</span></button>
+    ${hint?`<span class="hint">${hint}</span>`:''}</div>`;
+}
+const textField = (label, path, ph, hint) => `<div class="field"><label>${label}</label><input class="inp" data-text="${path}" value="${esc(getP(path))}" placeholder="${esc(ph||'')}">${hint?`<span class="hint">${hint}</span>`:''}</div>`;
+// Список строк «имя + сущность» (зоны, краны, комнаты пылесоса)
+function listField(path, entKey, doms, addLbl, entKey2, doms2){
+  const L = getP(path);
+  return `<div class="field">${L.map((r,i) => `<div class="lrow">
+      <input class="inp" data-text="${path}.${i}.name" value="${esc(r.name)}" placeholder="Имя">
+      ${entInline(`${path}.${i}.${entKey}`, doms)}
+      <button class="x" data-del="${path}.${i}" title="Удалить">✕</button></div>
+      ${entKey2 ? `<div class="lrow" style="padding-left:calc(34% + 6px)">${entInline(`${path}.${i}.${entKey2}`, doms2)}<span style="width:28px"></span></div>`:''}`).join('')}
+    <button class="btn sm" data-add="${path}">${addLbl}</button></div>`;
+}
+function entInline(path, doms){
+  const id = getP(path), e = id ? haById(id) : null;
+  const cls = !id ? ' empty' : (!e || e.na ? ' bad' : '');
+  return `<button class="ent${cls}" data-pick="${path}" data-doms="${doms}"><span class="d ${!id?'':(!e||e.na?'na':(e.on?'on':''))}"></span><span class="tx"><b>${id?esc(e?e.n:'не найдена'):'выбрать…'}</b>${id?`<code>${esc(id)}</code>`:''}</span></button>`;
+}
+const head = (h, lead) => `<div><h3>${h}</h3>${lead?`<p class="lead">${lead}</p>`:''}</div>`;
+const card = (t, inner) => `<div class="card"><div class="ct">${t}</div>${inner}</div>`;
+
+function renderInspector(){
+  const s = sel.screen, el = sel.el;
+  let h = '', foot = '';
+  if (s[0]==='t'){
+    const i = +s.slice(1), t = M.tiles[i], P = 'tiles.'+i;
+    if (el.startsWith('q')){
+      const j = +el.slice(1), Q = `${P}.quick.${j}`, q = t.quick[j];
+      h = head(`Ячейка ${j+1} · ${esc(t.name)}`, 'Кнопка нижней панели. Тап — вкл/выкл, долгий тап — подробнее (яркость, если есть).')
+        + entField('Устройство', Q+'.entity', 'light,switch,fan,vacuum,scene,script', 'Недоступное устройство на панели показывается серой плиткой.')
+        + (q.entity ? textField('Подпись', Q+'.name', haById(q.entity)?.n || '', 'Пусто — имя из Home Assistant.')
+          + `<div class="field"><label>Значок</label><div class="icons">${QUICK_ICONS.map(n => `<button class="${(q.icon||'bulb')===n?'on':''}" data-icon="${Q}.icon" data-v="${n}" title="${n}">${svg(n)}</button>`).join('')}</div></div>` : '');
+      foot = q.entity ? `<button class="btn sm danger" data-clearq="${Q}">Очистить ячейку</button>` : '';
+    } else if (el==='dial' || el==='modes'){
+      h = head('Термостат комнаты', 'Чем управляет дуга на этом экране.')
+        + `<div class="field"><label>Источник</label><div class="radio">
+            <button class="${!t.climate?'on':''}" data-src="own">Свой (SHT41 + реле)</button>
+            <button class="${t.climate?'on':''}" data-src="ha">Термостат из HA</button></div></div>`
+        + (t.climate!=='' ? entField('climate.*', P+'.climate', 'climate') : '<div class="note">Панель сама регулирует по своему датчику и реле. Гистерезис, пределы и расписание — в <b>Настройки → Термостат</b>.</div>')
+        + (el==='modes' ? '<div class="note">Режимы на экране: Ручной / Авто / Эко. Включение и выключение термостата — только из HA и веба.</div>' : '');
+      foot = '<button class="btn sm" data-open-set="reg">Параметры регулятора →</button><button class="btn sm" data-open-set="sched">Расписание →</button>';
+    } else if (el==='vac' || el==='rooms'){
+      h = head('Пылесос', 'Каждая комната — кнопка сегмента в HA. «Пуск» без выбора = уборка везде.')
+        + entField('Пылесос', 'vacuum.entity', 'vacuum')
+        + card('Комнаты уборки (до 8)', listField('vacuum.rooms','button','button','+ комната'));
+      foot = '<button class="btn sm">Найти сегменты в HA</button>';
+    } else if (el==='wifi' || el==='shield'){
+      h = head('Шапка', 'Общая для всех экранов.')
+        + entField('Улица (weather.* или sensor.*)', 'header.outdoor', 'weather,sensor')
+        + entField('Котёл — значок 🔥 в шапке', 'header.boiler', 'switch,binary_sensor', 'Тап по котлу открывает окно «Отопление».')
+        + '<div class="note">Щит: зелёный — всё в норме, красный — тревога протечки или газа. Тап открывает окно «Безопасность».</div>';
+      foot = '<button class="btn sm" data-go="heat">Окно «Отопление» →</button><button class="btn sm" data-go="sec">Окно «Безопасность» →</button>';
+    } else { // тайл целиком
+      h = head('Экран «' + esc(t.name) + '»', 'Страница главного экрана. Нажмите на элемент превью, чтобы настроить его.')
+        + textField('Название в шапке', P+'.name', 'Кухня')
+        + `<div class="field"><label>Тип экрана</label><div class="radio"><button class="${t.type==='thermostat'?'on':''}" data-type="thermostat">Термостат</button><button class="${t.type==='vacuum'?'on':''}" data-type="vacuum">Пылесос</button></div></div>`
+        + `<label class="tgl"><input type="checkbox" data-start ${t.start?'checked':''}> Стартовый: панель открывается на нём и возвращается сюда в дежурном режиме</label>`
+        + '<div class="hint">Возврат включается на самой панели: шторка → «Возврат на стартовый экран».</div>'
+        + card('Что на экране', `<div class="radio">${t.type==='vacuum'?'<button data-el="vac">Пылесос</button>':'<button data-el="dial">Дуга термостата</button>'}${t.quick.map((q,j)=>`<button data-el="q${j}">Ячейка ${j+1}${q.entity?'':' · пусто'}</button>`).join('')}<button data-el="wifi">Шапка</button></div>`);
+      // ←/→ — порядок свайпа и с телефона (перетаскивание в ленте от касаний не работает)
+      foot = `<button class="btn sm" data-move="-1" ${i===0?'disabled':''}>← Левее</button><button class="btn sm" data-move="1" ${i>=M.tiles.length-1?'disabled':''}>Правее →</button><button class="btn sm" data-dup>Дублировать</button><button class="btn sm danger" data-deltile ${M.tiles.length<2?'disabled':''}>Удалить экран</button>`;
+    }
+  } else if (s==='sec'){
+    h = head('Окно «Безопасность»', 'Вода и воздух. Датчики протечки отсюда же зажигают красную тревогу в шапке.')
+      + card('Краны (до 3)', listField('safety.valves','entity','switch,valve','+ кран'))
+      + card('Зоны защиты: датчик · мониторинг', listField('safety.zones','entity','binary_sensor','+ зона','toggle','switch'))
+      + card('Воздух', entField('Угарный газ, ppm','safety.coLevel','sensor') + entField('CO статус','safety.coStatus','sensor') + entField('Метан, %','safety.gasLevel','sensor') + entField('Метан тревога','safety.gasAlarm','binary_sensor'))
+      + entField('Сброс тревоги (button)','safety.reset','button','«Открыть воду» после протечки — удержанием 2 с.');
+  } else if (s==='heat'){
+    h = head('Окно «Отопление»', 'Открывается тапом по котлу в шапке.')
+      + entField('Котёл','heating.boiler','switch,binary_sensor')
+      + entField('Режим котла (select)','heating.mode','select')
+      + card('Зоны: «греет сейчас» · выключатель', listField('heating.zones','entity','binary_sensor','+ зона','toggle','switch'));
+  } else {
+    const sh = M.shade;
+    h = head('Шторка', 'Свайп вниз от шапки: сеть, яркость, дежурный режим, листание. Значения задаются на панели и сохраняются в ней.')
+      + card('Яркость', `<div class="rng">Обычная <input type="range" min="5" max="100" value="${sh.brightness}" data-rng="shade.brightness"><b>${sh.brightness}%</b></div>
+         <div class="rng">Дежурная <input type="range" min="0" max="30" value="${sh.dimBrightness}" data-rng="shade.dimBrightness"><b>${sh.dimBrightness}%</b></div>`)
+      + `<div class="field"><label>Приглушать через</label><div class="radio">${[0,15,30,60,120].map(v=>`<button class="${sh.dimSec===v?'on':''}" data-dim="${v}">${v?v+' с':'никогда'}</button>`).join('')}</div></div>`
+      + `<label class="tgl"><input type="checkbox" data-smooth ${sh.smoothPages?'checked':''}> Плавное листание страниц</label>`
+      + `<label class="tgl"><input type="checkbox" data-retstart ${sh.returnStart?'checked':''}> Возврат на стартовый экран: при входе в дежурный режим закрыть окна и перейти на стартовый (★)</label>`
+      + '<div class="note">Дежурный режим включается на любой странице, в том числе при открытой шторке (она закрывается).</div>'
+      + '<div class="note">Wi-Fi можно сменить прямо на панели: Шторка → «Сменить». В вебе — Настройки → Wi-Fi.</div>';
+  }
+  insp.innerHTML = h; inspFoot.innerHTML = foot; inspFoot.style.display = foot ? '' : 'none';
+  bindInspector();
+  sheetTitle();
+}
+function bindInspector(){
+  const root = insp.parentElement;
+  root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => openPicker(b.dataset.pick, b.dataset.doms));
+  root.querySelectorAll('[data-text]').forEach(inp => inp.onchange = () => setP(inp.dataset.text, inp.value));
+  root.querySelectorAll('[data-icon]').forEach(b => b.onclick = () => setP(b.dataset.icon, b.dataset.v));
+  root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const p = b.dataset.del.split('.'); const i = +p.pop(); getP(p.join('.')).splice(i,1); dirty=true; renderAll(); });
+  root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { getP(b.dataset.add).push({name:''}); dirty=true; renderAll(); });
+  root.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { sel.el = b.dataset.el; renderAll(); });
+  root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sel = {screen:b.dataset.go, el:'window'}; renderAll(); });
+  root.querySelectorAll('[data-open-set]').forEach(b => b.onclick = () => openSettings(b.dataset.openSet));
+  root.querySelectorAll('[data-rng]').forEach(r => r.oninput = () => { r.nextElementSibling.textContent = r.value+'%'; getPset(r.dataset.rng, +r.value); });
+  root.querySelectorAll('[data-dim]').forEach(b => b.onclick = () => setP('shade.dimSec', +b.dataset.dim));
+  const sm = root.querySelector('[data-smooth]');
+  if (sm) sm.onchange = () => { M.shade.smoothPages = sm.checked; dirty = true; renderStage(); updateTop(); };
+  const rs = root.querySelector('[data-retstart]');
+  if (rs) rs.onchange = () => { M.shade.returnStart = rs.checked; dirty = true; renderStage(); updateTop(); };
+  root.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
+    const to = ti + (+b.dataset.move); if (ti < 0 || to < 0 || to >= M.tiles.length) return;
+    const [t] = M.tiles.splice(ti,1); M.tiles.splice(to,0,t); sel = {screen:'t'+to, el:'tile'}; dirty = true; renderAll();
+  });
+  const ti = sel.screen[0]==='t' ? +sel.screen.slice(1) : -1;
+  root.querySelectorAll('[data-type]').forEach(b => b.onclick = () => setP(`tiles.${ti}.type`, b.dataset.type));
+  root.querySelectorAll('[data-src]').forEach(b => b.onclick = () => setP(`tiles.${ti}.climate`, b.dataset.src==='own' ? '' : (M.tiles[ti].climate || ' ')));
+  const st = root.querySelector('[data-start]');
+  if (st) st.onchange = () => { M.tiles.forEach((t,i) => t.start = i===ti); dirty=true; renderAll(); };
+  const dup = root.querySelector('[data-dup]');
+  if (dup) dup.onclick = () => { const c = JSON.parse(JSON.stringify(M.tiles[ti])); c.name += ' (копия)'; c.start=false; M.tiles.splice(ti+1,0,c); sel={screen:'t'+(ti+1),el:'tile'}; dirty=true; renderAll(); };
+  const del = root.querySelector('[data-deltile]');
+  if (del) del.onclick = () => { M.tiles.splice(ti,1); if(!M.tiles.some(t=>t.start)) M.tiles[0].start=true; sel={screen:'t0',el:'tile'}; dirty=true; renderAll(); };
+  root.querySelectorAll('[data-clearq]').forEach(b => b.onclick = () => setP(b.dataset.clearq, {}));
+}
+// Ползунок: обновляем превью без перерисовки инспектора (чтобы не терять фокус)
+function getPset(p, v){ const ks=p.split('.'); getP(ks[0])[ks[1]] = v; dirty=true; renderStage(); updateTop(); }
+
+/* ===================== Окно выбора сущности ===================== */
+let pickPath = null, pickDoms = [], pickDom = '';
+function openPicker(path, doms){
+  pickPath = path; pickDoms = doms.split(','); pickDom = '';
+  pSearch.value = ''; renderPicker(); pick.classList.add('on'); setTimeout(() => pSearch.focus(), 30);
+}
+function renderPicker(){
+  pDom.innerHTML = ['', ...pickDoms].map(d => `<button class="${d===pickDom?'on':''}" data-d="${d}">${d||'Все подходящие'}</button>`).join('');
+  pDom.querySelectorAll('button').forEach(b => b.onclick = () => { pickDom = b.dataset.d; renderPicker(); });
+  const q = pSearch.value.trim().toLowerCase();
+  const used = new Set(usedEntities().map(u => u.id));
+  const L = HA.filter(e => {
+    const dom = e.id.split('.')[0];
+    if (pickDom ? dom!==pickDom : !pickDoms.includes(dom)) return false;
+    return !q || (e.n+' '+e.id+' '+e.a).toLowerCase().includes(q);
+  });
+  pList.innerHTML = L.length ? L.map(e => `<button class="pitem${used.has(e.id)?' used':''}" data-id="${e.id}">
+      <span class="d ${e.na?'na':(e.on?'on':'')}"></span><span class="tx"><b>${esc(e.n)}</b><code>${e.id}</code></span>
+      <span class="ar">${esc(e.a)}</span><span class="st">${esc(e.st)}</span></button>`).join('')
+    : '<div class="stat" style="padding:16px">Ничего не найдено</div>';
+  pList.querySelectorAll('.pitem').forEach(b => b.onclick = () => { pick.classList.remove('on'); setP(pickPath, b.dataset.id); });
+}
+pSearch.oninput = renderPicker;
+pClear.onclick = () => { pick.classList.remove('on'); setP(pickPath, ''); };
+
+/* ===================== Настройки (системное) ===================== */
+const SET = [
+  {g:'Подключение'},
+  {id:'wifi', n:'Wi-Fi', ok:true, f:[['Сеть (SSID)','RT-AC66'],['Пароль','••••••••'],['Имя устройства','PanelKitchen'],['Точка доступа при сбое','ESP_AP']]},
+  {id:'ha', n:'Home Assistant', ok:true, f:[['Адрес','192.168.7.111'],['Порт','8123'],['Токен','задан ✓']], note:'Подключено · 31 сущность в кэше · пинг 14 мс. Кнопка «Проверить» — без перезапуска.'},
+  {id:'mqtt', n:'MQTT', ok:true, f:[['Брокер','192.168.7.111:1883'],['Пользователь','mqtt_user'],['Client ID','PanelKitchen']]},
+  {id:'ntp', n:'Время', ok:true, f:[['Сервер NTP','192.168.7.5'],['Часовой пояс','UTC+3'],['Время из MQTT, если нет NTP','да']]},
+  {id:'ftp', n:'FTP', ok:false, f:[['Включён','да'],['Пользователь','ftp-user']]},
+  {g:'Термостат'},
+  {id:'reg', n:'Регулятор', f:[['Уставка «Эко», °C','18'],['Гистерезис ±, °C','0,3'],['Пауза реле, с','120'],['Пределы уставки, °C','5 … 35'],['Поправка датчика, °C','−1,2'],['Блокировка уставки с экрана','нет']]},
+  {id:'sched', n:'Расписание', f:[['Неделя','5 + 2'],['Будни','06:00 22° · 08:00 19° · 17:00 22° · 23:00 19°'],['Выходные','08:00 22° · 23:00 19°']]},
+  {g:'Система'},
+  {id:'access', n:'Доступ', f:[['Пароль веб-интерфейса','не задан'],['Сессия','24 ч']]},
+  {id:'ota', n:'Обновление', f:[['Прошивка','v0.9 · 2026-10-14'],['Файловая система','data/ 412 КБ'],['Пароль OTA','не задан']]},
+  {id:'backup', n:'Резервная копия', f:[['Скачать','panel.json + config.json'],['Восстановить','загрузить файл…']], note:'Удобно перед экспериментами с экранами и для второй панели: настроил одну — залил на другую.'},
+  {id:'svc', n:'Сервис', f:[['Перезагрузка по расписанию','выкл'],['Отладочный журнал','вкл'],['Проверка GPIO (H1)','открыть на панели']]},
+];
+let setCur = 'wifi';
+function openSettings(id){ if (id) setCur = id; renderSettings(); settings.classList.add('on'); }
+function renderSettings(){
+  snav.innerHTML = SET.map(s => s.g ? `<div class="g">${s.g}</div>`
+    : `<button class="${s.id===setCur?'on':''}" data-id="${s.id}">${s.n}${s.ok!==undefined?`<span class="d ${s.ok?'':'off'}"></span>`:''}</button>`).join('');
+  snav.querySelectorAll('button').forEach(b => b.onclick = () => { setCur = b.dataset.id; renderSettings(); });
+  const s = SET.find(x => x.id===setCur);
+  spane.innerHTML = `<h3>${s.n}</h3>${s.note?`<div class="note">${s.note}</div>`:''}
+    <div class="fgrid">${s.f.map(([l,v]) => `<div class="field"><label>${l}</label><input class="inp" value="${esc(v)}"></div>`).join('')}</div>
+    <div class="lrow"><button class="btn primary">Сохранить</button>${s.id==='ha'?'<button class="btn">Проверить связь</button>':''}</div>`;
+}
+
+/* ===================== Общее ===================== */
+function updateTop(){
+  const u = usedEntities(), uniq = new Set(u.map(x => x.id));
+  sCnt.textContent = uniq.size + '/96';
+  const bad = [...uniq].filter(isBad).length;
+  sBad.textContent = bad; sBadWrap.style.display = bad ? '' : 'none';
+  dirtyEl.classList.toggle('on', dirty);
+}
+const dirtyEl = document.getElementById('dirty');
+function renderAll(){ renderStrip(); renderStage(); renderInspector(); updateTop(); }
+
+addTh.onclick = () => { M.tiles.push({name:'Новая комната',type:'thermostat',climate:' ',quick:[{},{},{}]}); sel={screen:'t'+(M.tiles.length-1),el:'tile'}; dirty=true; renderAll(); };
+addVac.onclick = () => { M.tiles.push({name:'Пылесос',type:'vacuum',quick:[{},{},{}]}); sel={screen:'t'+(M.tiles.length-1),el:'tile'}; dirty=true; renderAll(); };
+reloadBtn.onclick = () => { reloadBtn.textContent='Обновлено ✓'; setTimeout(()=>reloadBtn.textContent='↻ Обновить из HA',1500); };
+undoBtn.onclick = () => { M = JSON.parse(JSON.stringify(START)); dirty=false; sel={screen:'t1',el:'tile'}; renderAll(); };
+saveBtn.onclick = () => { dirty=false; updateTop(); saveBtn.textContent='Применено ✓'; setTimeout(()=>saveBtn.textContent='Сохранить и применить',1500); };
+showBtn.onclick = () => { showBtn.textContent='На панели ✓'; setTimeout(()=>showBtn.textContent='Показать на панели',1500); };
+shotBtn.onclick = () => { shotBtn.textContent='(в макете — схема)'; setTimeout(()=>shotBtn.textContent='Снимок с панели',1500); };
+setBtn.onclick = () => openSettings();
+themeBtn.onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme==='dark' ? 'light' : 'dark'; };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => document.getElementById(b.dataset.close).classList.remove('on'));
+document.querySelectorAll('.modal').forEach(m => m.onclick = e => { if (e.target===m) m.classList.remove('on'); });
+addEventListener('keydown', e => { if (e.key==='Escape') document.querySelectorAll('.modal.on').forEach(m => m.classList.remove('on')); });
+tabs.querySelectorAll('button').forEach(b => b.onclick = () => {
+  tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b));
+  v_thermo.style.display = b.dataset.t==='thermo' ? '' : 'none';
+  v_screens.style.display = b.dataset.t==='screens' ? '' : 'none';
+  fitScreen();
+});
+renderAll();
+</script>
+</body>
+</html>

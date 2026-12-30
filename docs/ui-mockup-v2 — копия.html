@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel UI v2 — макеты экранов 480×480</title>
+<style>
+  :root {
+    --bg: #10131A; --card: #1E2430; --card2: #2A3040; --accent: #2F6FDE;
+    --ink: #FFFFFF; --muted: #A8B1C4; --dim: #8791A5;   /* dim ≥ 4.5:1 на --bg, подписи ≥ 13px */
+    --green: #2FBF60; --yellow: #E0B020; --orange: #E08A00; --red: #E04040; --blue: #3B82F6;
+    --track: #232A38;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background:#0A0C10; color:var(--ink); font-family:"Segoe UI",system-ui,sans-serif;
+         padding:32px 16px; display:flex; flex-direction:column; align-items:center; gap:24px; }
+  h1 { font-size:20px; font-weight:600; color:var(--muted); }
+  .row { display:flex; flex-wrap:wrap; gap:28px; justify-content:center; max-width:1560px; }
+  .label { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; width:480px; }
+  .frame { width:480px; height:480px; background:var(--bg); border-radius:20px; overflow:hidden; position:relative;
+           box-shadow:0 8px 40px rgba(0,0,0,.6), 0 0 0 1px #232838; display:flex; flex-direction:column; }
+
+  /* иконки: одноцветные, как будет в иконочном шрифте LVGL */
+  .i { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .i.f { fill:currentColor; stroke:none; }
+  .ok{color:var(--green)} .warn{color:var(--orange)} .bad{color:var(--red)} .off{color:var(--dim)}
+
+  /* ── шапка 56px ── */
+  .hd { height:56px; flex:0 0 56px; display:flex; align-items:center; gap:10px; padding:0 14px; }
+  .hd .st { width:68px; display:flex; gap:6px; align-items:center; }
+  .hd .st .i { width:20px; height:20px; }
+  .sw { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; }
+  .sw .n { flex:1; font-size:14px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sw .n:first-child { text-align:right; } .sw .n:last-child { text-align:left; }
+  .sw .c { flex:0 0 auto; background:var(--card); border-radius:12px; padding:8px 18px; font-size:17px; font-weight:600; }
+  .tm { width:84px; text-align:right; font-size:24px; font-weight:600; line-height:1; }
+  .tm small { display:block; font-size:12px; font-weight:400; color:var(--dim); margin-top:3px; }
+  .hd.alarm { background:var(--red); }
+  .hd.alarm .txt { flex:1; font-size:17px; font-weight:700; display:flex; align-items:center; gap:10px; }
+  .hd.alarm .txt .i { animation:pulse 1.2s ease-in-out infinite; }
+  .hd.alarm button { background:rgba(0,0,0,.28); color:#fff; border:none; border-radius:12px; height:40px; padding:0 16px; font-size:14px; }
+  .hd.alarm .tm small { color:rgba(255,255,255,.8); }
+  @keyframes pulse { 50% { transform:scale(1.18); } }
+
+  .body { flex:1; position:relative; }
+
+  /* ── дайял ── */
+  .dial { position:relative; width:480px; height:300px; }
+  .ring { position:absolute; left:90px; top:0; width:300px; height:300px; }
+  .ring svg { width:300px; height:300px; display:block; }
+  .glow { position:absolute; left:130px; top:40px; width:220px; height:220px; border-radius:50%; opacity:0;
+          background:radial-gradient(circle, rgba(224,138,0,.26), transparent 70%); pointer-events:none; }
+  .heat .glow { opacity:1; }
+  .center { position:absolute; left:90px; top:14px; width:300px; height:250px; display:flex; flex-direction:column;
+            align-items:center; justify-content:center; gap:3px; }
+  .demand { height:26px; display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--orange); visibility:hidden; }
+  .heat .demand { visibility:visible; }
+  .demand .i { width:26px; height:26px; }
+  .kd { width:15px; height:15px; border-radius:50%; background:#fff; border:4px solid; display:inline-block; }
+  .big { font-size:66px; font-weight:700; line-height:1; letter-spacing:-1px; }
+  .big small { font-size:26px; font-weight:500; color:var(--muted); letter-spacing:0; margin-left:2px; }
+  .big .tr { font-size:26px; margin-left:6px; letter-spacing:0; }
+  .sub .i { width:24px; height:24px; }
+  .sub { font-size:27px; font-weight:600; color:var(--muted); display:flex; align-items:center; gap:6px; margin-top:2px; }
+  .sub b { font-weight:700; }
+  .cap { font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+  .side { position:absolute; top:62px; width:84px; display:flex; flex-direction:column; gap:20px; align-items:center; text-align:center; }
+  .side.l { left:6px; } .side.r { right:6px; }
+  .blk { display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .blk .i { width:24px; height:24px; color:var(--muted); }
+  .blk .v { font-size:20px; font-weight:600; }
+  .blk .t { font-size:13px; color:var(--dim); }
+  .blk .s { font-size:13px; font-weight:600; }
+  .editing .side { opacity:.3; }
+  .pm { position:absolute; top:244px; width:56px; height:56px; border-radius:50%; border:none; background:var(--card2); color:#fff;
+        font-size:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.4); }
+  .pm.l { left:120px; } .pm.r { left:304px; }
+  .editing .pm { background:var(--accent); }
+  .modes { height:64px; display:flex; align-items:center; justify-content:center; }
+  .seg { display:flex; background:var(--card); border-radius:14px; padding:4px; gap:4px; }
+  .seg button { width:104px; display:flex; align-items:center; justify-content:center; gap:6px; height:48px; border:none; border-radius:11px; background:transparent; color:var(--muted); font-size:15px; }
+  .seg button .i { width:18px; height:18px; }
+  .seg button.on { background:var(--accent); color:#fff; font-weight:600; }
+  .hint { height:64px; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--muted); gap:8px; }
+  .hint .i { width:18px; height:18px; }
+
+  /* ── quick-панель 60px ── */
+  .quick { height:60px; flex:0 0 60px; display:flex; gap:8px; padding:6px 12px 8px; }
+  .qc { flex:1; background:var(--card); border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px;
+        color:var(--dim); font-size:14px; }
+  .qc.on { color:var(--yellow); background:#2B2A1E; }
+  .qc.vac { color:var(--green); background:#1C2B25; }
+  .qc.vac .i { animation:spin 2.4s linear infinite; }
+  .qc.na { background:transparent; border:1.5px dashed #2A3040; color:#4B5366; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .strip { margin:6px 12px 8px; flex:1; background:#2D2416; border-radius:14px; display:flex; align-items:center; gap:10px;
+           padding:0 8px 0 14px; color:var(--orange); font-size:13px; line-height:1.25; }
+  .strip span { flex:1; color:#E8C48A; }
+  .strip button { height:42px; padding:0 16px; border:none; border-radius:11px; background:var(--card2); color:#fff; font-size:14px; }
+
+  /* ── тайл Коридора = пылесос ── */
+  .vtop { display:flex; align-items:center; gap:20px; padding:10px 16px 0; }
+  .vring { position:relative; width:120px; height:120px; flex:0 0 120px; }
+  .vring > svg { position:absolute; inset:0; width:120px; height:120px; }
+  .vring .in { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .vring .pct { font-size:28px; letter-spacing:-.5px; font-weight:700; line-height:1; }
+  .vring .i { width:18px; height:18px; margin-top:3px; }
+  .vinfo { display:flex; flex-direction:column; gap:5px; }
+  .vst { font-size:20px; font-weight:700; display:flex; align-items:center; gap:9px; }
+  .vst .dot { width:10px; height:10px; border-radius:50%; background:var(--green); animation:pulse2 1.2s ease-in-out infinite; }
+  .vst .dot.static { animation:none; }
+  @keyframes pulse2 { 50% { opacity:.3; } }
+  .vsub { font-size:14px; color:var(--muted); }
+  .vchips { display:flex; gap:8px; margin-top:2px; }
+  .vchips span { background:var(--card); border-radius:10px; padding:5px 10px; font-size:13px; color:var(--muted); display:flex; gap:5px; align-items:center; }
+  .vchips .i { width:15px; height:15px; }
+  .rg { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:12px 16px 0; }
+  .rc { height:56px; border-radius:12px; background:var(--card); border:2px solid transparent; color:var(--muted); font-size:14px;
+        display:flex; align-items:center; justify-content:center; gap:5px; }
+  .rc .i { width:16px; height:16px; }
+  .rc.sel { border-color:var(--accent); background:#1B2745; color:#fff; }
+  .rc.act { border-color:var(--green); background:#1C2B25; color:#fff; }
+  .rc.done { color:var(--dim); }
+  .rc.all { color:var(--accent); }
+  .rc.lock { opacity:.85; }
+  .rc.dis { opacity:.35; }
+  .vb { display:flex; gap:10px; padding:12px 16px 0; }
+  .vb button { flex:1; height:56px; border:none; border-radius:14px; background:var(--card); color:#fff; font-size:15px;
+               display:flex; align-items:center; justify-content:center; gap:8px; }
+  .vb .stop { color:var(--red); } .vb .dock { color:var(--green); } .vb .go { background:var(--accent); font-weight:600; flex:2; }
+  .vb .pa { color:var(--yellow); } .vb .dis { opacity:.35; }
+
+  /* ── шторка настроек ── */
+  .dimmer { position:absolute; inset:0; background:rgba(0,0,0,.55); }
+  .shade { position:absolute; left:0; right:0; top:0; background:#171C27; border-radius:0 0 22px 22px; padding:14px 16px 12px;
+           box-shadow:0 10px 30px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:12px; }
+  .shade .grab { width:44px; height:5px; border-radius:3px; background:#3A4256; align-self:center; }
+  .shade .r { background:var(--card); border-radius:14px; padding:10px 12px; display:flex; align-items:center; gap:12px; }
+  .shade .r .tx { flex:1; } .shade .r .a { font-size:16px; font-weight:600; } .shade .r .b { font-size:13px; color:var(--muted); }
+  .shade .r button { height:44px; padding:0 16px; border:none; border-radius:11px; background:var(--card2); color:#fff; font-size:14px; }
+  .slider { flex:1; height:12px; border-radius:6px; background:var(--track); position:relative; }
+  .slider i { position:absolute; left:0; top:0; bottom:0; width:70%; border-radius:6px; background:var(--accent); }
+  .slider b { position:absolute; left:70%; top:50%; width:28px; height:28px; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tile { background:var(--card); border-radius:14px; height:70px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+          gap:4px; font-size:13px; color:var(--muted); }
+  .tile .i { width:26px; height:26px; color:#fff; }
+  .foot { text-align:center; font-size:12px; color:var(--dim); }
+
+
+  /* щит — кнопка: плашка подсказывает, что на неё можно нажать */
+  .shb { width:36px; height:36px; border-radius:11px; background:var(--card); display:flex; align-items:center; justify-content:center; }
+  .shb .i { width:22px; height:22px; }
+  /* окно «Безопасность» */
+  .back { width:44px; height:44px; border-radius:12px; background:var(--card); border:none; color:#fff; font-size:26px; line-height:1; }
+  .ttl { flex:1; font-size:19px; font-weight:600; }
+  .pill { height:30px; padding:0 12px; border-radius:15px; display:flex; align-items:center; gap:6px; font-size:14px; font-weight:600; }
+  .pill.ok { background:#1C2B25; color:var(--green); }
+  .sf { padding:0 14px 14px; display:flex; flex-direction:column; gap:10px; }
+  .cx { background:var(--card); border-radius:16px; padding:12px; }
+  .cx .h { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .cx h3 { font-size:13px; letter-spacing:.1em; color:var(--dim); font-weight:600; }
+  .cx .h button { height:36px; padding:0 14px; border:none; border-radius:10px; background:var(--card2); color:#fff; font-size:13px; }
+  .vrow { display:flex; gap:8px; margin-bottom:8px; }
+  .valve { flex:1; height:52px; border-radius:12px; background:var(--card2); display:flex; align-items:center; gap:8px; padding:0 12px; font-size:15px; }
+  .valve .i { width:20px; height:20px; color:var(--muted); }
+  .valve b { margin-left:auto; font-size:13px; font-weight:600; color:var(--green); }
+  .valve.closed b { color:var(--orange); }
+  .zg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .zn { height:40px; border-radius:10px; background:#171C27; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:14px; color:var(--muted); }
+  .zn i { width:9px; height:9px; border-radius:50%; background:var(--green); flex:none; }
+  .zn.off i { background:var(--dim); } .zn.bad { background:#3A1B1F; color:#fff; } .zn.bad i { background:var(--red); }
+  .air { display:flex; gap:8px; }
+  .at { flex:1; height:62px; border-radius:12px; background:#171C27; display:flex; flex-direction:column; justify-content:center; padding:0 14px; }
+  .at .n { font-size:13px; color:var(--dim); } .at .v { font-size:21px; font-weight:700; color:var(--green); }
+  .at .v small { font-size:13px; font-weight:400; color:var(--muted); margin-left:3px; }
+  .at.bad { background:#3A1B1F; } .at.bad .v { color:var(--red); }
+  .pill.bad { background:#3A1B1F; color:var(--red); }
+  .holdbtn { position:relative; height:56px; border-radius:14px; background:var(--card2); overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .holdbtn i { position:absolute; left:0; top:0; bottom:0; background:var(--accent); }   /* прогресс удержания 0…100% за 2 с */
+  .holdbtn span { position:relative; display:flex; flex-direction:column; align-items:center; line-height:1.15; font-size:16px; font-weight:600; }
+  .holdbtn small { font-size:13px; font-weight:400; color:#DCE6FF; }
+  .sfhint { text-align:center; font-size:13px; color:var(--dim); }
+
+  .rc.pau { border-color:var(--yellow); background:#2B2A1E; color:#fff; }
+  .vb .cont { background:var(--accent); font-weight:600; }
+  .vst .dot.yel { background:var(--yellow); }
+  .qc.pau { color:var(--yellow); background:#2B2A1E; }
+  .pill.warn { background:#2D2416; color:var(--orange); }
+  .zn small { margin-left:auto; font-size:12px; color:var(--dim); }
+  .blk.tap { background:var(--card); border-radius:12px; padding:8px 4px; width:84px; }   /* «котёл» — кнопка, открывает окно «Отопление» */
+  .rowx { display:flex; align-items:center; gap:10px; height:44px; font-size:16px; }
+  .rowx .i { width:20px; height:20px; color:var(--muted); } .rowx span { flex:1; } .rowx span.tg { flex:none; } .rowx b { font-size:15px; color:var(--muted); font-weight:600; }
+  .zr { display:flex; align-items:center; gap:10px; height:40px; font-size:16px; }
+  .zr .d { width:10px; height:10px; border-radius:50%; background:#3A4256; flex:none; } .zr .d.h { background:var(--orange); }
+  .zr .nm { flex:1; } .zr .stt { font-size:13px; color:var(--dim); width:56px; text-align:right; } .zr .stt.h { color:var(--orange); font-weight:600; }
+  .tg { width:46px; height:26px; border-radius:13px; background:#3A4256; position:relative; flex:none; }
+  .tg i { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; }
+  .tg.on { background:var(--accent); } .tg.on i { left:23px; }
+  .pill.heat { background:#2D2416; color:var(--orange); }
+
+  /* ── легенда ── */
+  .legend { max-width:1000px; background:#141821; border:1px solid #232838; border-radius:14px; padding:18px 22px; font-size:14px; color:var(--muted); line-height:1.5; }
+  .legend h2 { font-size:15px; color:#fff; margin-bottom:8px; }
+  .legend table { border-collapse:collapse; margin:8px 0; width:100%; }
+  .legend th, .legend td { border-bottom:1px solid #232838; padding:6px 10px; text-align:left; }
+  .legend th { color:#fff; font-weight:600; }
+</style>
+</head>
+<body>
+
+<!-- спрайт иконок (на устройстве — иконочный шрифт, сгенерированный lv_font_conv) -->
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.4" class="dot" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 5-2.6"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.4" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+  <symbol id="i-therm" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+  <symbol id="i-boiler" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M9 7h6"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z"/><path d="M12 22v-3"/></symbol>
+  <symbol id="i-cloudsun" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.95 12.65a4 4 0 0 0-5.93-4.13"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></symbol>
+  <symbol id="i-vac" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-area" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/><path d="M12 11v4M12 18h.01"/></symbol>
+</defs></svg>
+
+<h1>Panel UI v2 — макеты 480×480</h1>
+<div class="row" id="row"></div>
+
+<div class="legend">
+  <h2>Два независимых индикатора тепла</h2>
+  <b>🔥 «Запрос тепла»</b> — эта панель сама включила реле (GPIO40): уставка выше текущей температуры по гистерезису. Привязано свечение дайяла.<br>
+  <b>«Котёл»</b> — фактическое состояние котла из HA. Он может греть по запросу других термостатов, когда эта комната в норме.
+  <table>
+    <tr><th>Запрос панели</th><th>Котёл</th><th>Что показываем</th></tr>
+    <tr><td>да</td><td>греет</td><td>экран 1: свечение + «запрос тепла», котёл «греет»</td></tr>
+    <tr><td>нет</td><td>греет (по другим)</td><td>экран 2: без свечения, котёл «греет»</td></tr>
+    <tr><td>да</td><td>выкл</td><td>свечение есть, котёл «ждём» (серый, через N мин без отклика — предупреждение «котёл не реагирует»)</td></tr>
+    <tr><td>нет</td><td>выкл</td><td>покой: ничего не светится, котёл «выкл»</td></tr>
+  </table>
+  <b>Щит в шапке:</b> зелёный — всё в норме; оранжевый — какая-то защита выключена или датчик/привод неисправен; красный — тревога (протечка, CO, метан). Тап → «Безопасность». <b>«Котёл»</b> справа от дайяла — тоже кнопка → «Отопление». Котёл считается греющим, если он включён и хотя бы одна зона «греет».<br>
+  <b>Порядок тайлов:</b> Коридор (пылесос) ← Кухня (главный, старт) → Спальня → … Свайп вправо с главной сразу открывает Коридор, свайп влево — остальные комнаты. Долгий тап по 🌀 делает то же, что свайп вправо.<br>
+  <b>Ячейки quick-панели:</b> цветная — включено; серая плашка — выключено, но доступно (гирлянда на Кухне); тусклая с пунктиром — устройство недоступно в HA (сезонная Ёлка в Коридоре летом), нажатие не действует. Панель своя у каждого тайла: Кухня — Подсветка / Гирлянда, Коридор — Свет / Ёлка.<br>
+  Иконки нарисованы в SVG одним цветом — именно так они будут в иконочном шрифте для LVGL (эмодзи на устройстве не отрисуются).
+</div>
+
+<script>
+/* ═══ геометрия дайяла: дуга 270°, старт 135° (слева внизу), шкала 5…35 °C ═══ */
+const T_MIN = 5, T_MAX = 35, R = 118, C = 150, W = 18;
+const Z = [   // d/m/b — тёмный, средний, светлый конец градиента (HSL), значения из Beok app.js
+  {d:[214,62,32], m:[214,72,48], b:[210,85,68]},   // синий   < 18.0
+  {d:[152,60,26], m:[152,58,40], b:[150,62,58]},   // зелёный 18.0 … 23.5
+  {d:[20,72,38],  m:[26,88,48],  b:[32,95,62]}];   // оранжевый > 23.5
+const zi  = t => t < 18 ? 0 : t <= 23.5 ? 1 : 2;                 // номер зоны по значению
+const hsl = c => `hsl(${c[0]},${c[1]}%,${c[2]}%)`;
+const F  = t => (Math.min(T_MAX, Math.max(T_MIN, t)) - T_MIN) / (T_MAX - T_MIN);   // доля шкалы 0..1
+const A  = f => 135 + 270 * f;                                                      // угол, градусы
+const P  = a => [C + R * Math.cos(a * Math.PI / 180), C + R * Math.sin(a * Math.PI / 180)];
+const zc = t => hsl(Z[zi(t)].b);                                                    // цвет текста/значения (светлый конец — для тёмного фона)
+const arc = (f0, f1) => { const a = P(A(f0)), b = P(A(f1));
+  return `M${a[0].toFixed(1)} ${a[1].toFixed(1)}A${R} ${R} 0 ${(f1 - f0) * 270 > 180 ? 1 : 0} 1 ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; };
+const ic = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+
+let gid = 0;
+function dialSvg(target, cur, knob, heat) {
+  const f = F(target), z = Z[zi(target)], id = 'g' + (++gid);
+  const q1 = P(A(0)), q2 = P(Math.max(A(f), A(0) + 14));   // градиент натянут от начала шкалы до уставки
+  let s = `<svg viewBox="0 0 300 300"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${q1[0]}" y1="${q1[1]}" x2="${q2[0]}" y2="${q2[1]}">
+      <stop offset="0" stop-color="${hsl(z.d)}"/><stop offset=".55" stop-color="${hsl(z.m)}"/><stop offset="1" stop-color="${hsl(z.b)}"/></linearGradient></defs>
+    <path d="${arc(0, 1)}" fill="none" stroke="#232A38" stroke-width="${W}" stroke-linecap="round"/>
+    <path d="${arc(0, Math.max(f, 0.001))}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round"/>`;
+  const p1 = P(A(f));                                    // ручка уставки
+  s += `<circle cx="${p1[0]}" cy="${p1[1]}" r="${knob ? 15 : 12}" fill="#fff" stroke="${hsl(z.m)}" stroke-width="${knob ? 5 : 4}"/>`;
+  // маркер текущей температуры снаружи шкалы: треугольник остриём внутрь
+  s += `<g transform="rotate(${A(F(cur)).toFixed(1)} ${C} ${C})"><polygon points="${C + R + 13},${C} ${C + R + 25},${C - 8} ${C + R + 25},${C + 8}" fill="${heat ? '#E08A00' : '#A8B1C4'}"/></g>`;
+  return s + '</svg>';
+}
+
+/* левая и правая колонки: влажность+улица | котёл+расписание */
+function sides(boiler) {
+  const b = {
+    on:   ['греет', 'var(--orange)'],
+    other:['греет', 'var(--orange)'],
+    off:  ['выкл', 'var(--dim)'],
+    na:   ['нет связи', 'var(--dim)'] }[boiler];
+  return `<div class="side l">
+      <div class="blk">${ic('drop')}<span class="v">45%</span><span class="s ok">комфорт</span></div>
+      <div class="blk">${ic('cloudsun')}<span class="v">${boiler === 'na' ? '—' : '17°'}</span><span class="t">улица</span></div>
+    </div>
+    <div class="side r">
+      <div class="blk tap">${ic('boiler', boiler === 'on' || boiler === 'other' ? 'warn' : '')}<span class="t">котёл</span><span class="s" style="color:${b[1]};font-size:${b[0].length > 8 ? 12 : 13}px">${b[0]}</span></div>
+      <div class="blk">${ic('clock')}<span class="t">до 22:00</span><span class="v" style="font-size:18px">19.0°</span></div>
+    </div>`;
+}
+
+function dial({ t, cur, heat, boiler, edit, trend }) {
+  const col = zc(t);
+  // как в Beok: крупно уставка (цвет зоны), мелко температура в комнате + тренд; в режиме правки меняется только ручка и кнопки
+  const tr = trend ? `<span style="color:${trend === 'up' ? 'var(--orange)' : 'var(--blue)'}">${trend === 'up' ? '↑' : '↓'}</span>` : '';
+  const center = `<div class="demand">${ic('flame')}</div>
+       <div class="big" style="color:${col}">${t.toFixed(1)}<small>°C</small></div>
+       <div class="sub">${ic('therm')}<b style="color:#fff">${cur.toFixed(1)}°</b>${tr}</div>`;
+  return `<div class="dial ${heat ? 'heat' : ''} ${edit ? 'editing' : ''}">
+      <div class="glow"></div>
+      <div class="ring">${dialSvg(t, cur, edit, heat)}</div>
+      <div class="center">${center}</div>
+      ${sides(boiler)}
+      <button class="pm l">−</button><button class="pm r">+</button>
+    </div>`;
+}
+
+// режимы: Ручной / Авто / Эко (Эко — переключатель). Выкл/вкл — только через HA и веб-интерфейс
+const modes = on => `<div class="modes"><div class="seg">${['Ручной','Авто','Эко'].map(m =>
+  `<button class="${m === on ? 'on' : ''}">${m}</button>`).join('')}</div></div>`;
+
+function header({ prev, room, next, alarm, icon = 'alert', wifi = 'ok', ha = 'ok', safe = 'ok' }) {
+  const time = `<div class="tm">14:47<small>Ср 14 окт</small></div>`;
+  if (alarm) return `<div class="hd alarm"><div class="txt">${ic(icon)}${alarm}</div><button>Скрыть</button>${time}</div>`;
+  const w = wifi === 'ok' ? ic('wifi', 'ok') : ic('wifioff', 'warn');
+  const s = `<span class="shb">${ic('shield', ha === 'ok' ? (safe === 'warn' ? 'warn' : 'ok') : 'off')}</span>`;   // щит = кнопка «Безопасность»: зелёный норма, оранжевый — отключена защита/нет датчика, красный — тревога
+  return `<div class="hd"><div class="st">${w}${s}</div>
+    <div class="sw"><span class="n">${prev ? '‹ ' + prev : ''}</span><span class="c">${room}</span><span class="n">${next ? next + ' ›' : ''}</span></div>${time}</div>`;
+}
+
+// состояния ячейки: on — включено, off — выключено, na — устройство недоступно в HA (серая плашка без цвета)
+const qc = (icon, text, st = 'off') => `<div class="qc ${st}">${ic(icon)}${text}</div>`;
+// quick-панель зависит от тайла: Кухня — Подсветка / Гирлянда (kitchenpower_1); Коридор — Свет / Ёлка (WLED, сезонная)
+const quick = ({ light = 'on', room = 'kitchen', second, vac = 'idle' } = {}) => {
+  const k = room === 'kitchen';
+  const st = second ?? (k ? 'off' : 'na');
+  return `<div class="quick">
+  ${qc('bulb', k ? 'Подсветка' : 'Свет', light === true ? 'on' : light === false ? 'off' : light)}
+  ${k ? qc('spark', 'Гирлянда', st) : qc('tree', 'Ёлка', st)}
+  ${qc('vac', vac === 'run' ? 'Стоп · 78%' : vac === 'pause' ? 'Пауза · 78%' : 'Пылесос', vac === 'run' ? 'vac' : vac === 'pause' ? 'pau' : vac === 'na' ? 'na' : 'off')}</div>
+`; };
+
+const frame = (inner, label, extra = '') => `<div><div class="frame">${inner}${extra}</div><div class="label">${label}</div></div>`;
+
+
+/* ═══ окно «Безопасность» (тап по щиту): вода, зоны защиты, воздух ═══ */
+const zn = (n, st = '') => `<div class="zn ${st}"><i></i>${n}${st === 'off' ? '<small>выкл</small>' : ''}</div>`;
+function safety({ co = 9, gas = '1.47', leak = '', off = '', coBad = false, gasBad = false, hold = null } = {}) {
+  const valves = leak ? 'closed' : '';
+  const zones = ['Ввод', 'Бак', 'Кухня', 'Ванная', 'Стиралка', 'Туалет'].map(n => zn(n, n === leak ? 'bad' : n === off ? 'off' : '')).join('');
+  return `<div class="body"><div class="sf">
+    <div class="cx"><div class="h"><h3>ВОДА</h3><button>Сброс тревоги</button></div>
+      <div class="vrow"><div class="valve ${valves}">${ic('drop')}Ввод<b>${leak ? 'закрыт' : 'открыт'}</b></div><div class="valve ${valves}">${ic('drop')}Бак<b>${leak ? 'закрыт' : 'открыт'}</b></div></div>
+      <div class="zg">${zones}</div></div>
+    <div class="cx"><div class="h"><h3>ВОЗДУХ</h3></div><div class="air">
+      <div class="at ${coBad ? 'bad' : ''}"><span class="n">Угарный газ (CO)</span><span class="v">${co}<small>ppm</small></span></div>
+      <div class="at ${gasBad ? 'bad' : ''}"><span class="n">Метан (CH₄)</span><span class="v">${gas}<small>%</small></span></div></div></div>
+    ${hold === null ? '<div class="sfhint">Тап по зоне — включить/выключить защиту</div>'
+      : `<div class="holdbtn"><i style="width:${hold * 100}%"></i><span>Открыть воду<small>удерживайте 2 с</small></span></div>`}</div></div>`;
+}
+const sfHeader = (st = 'ok') => `<div class="hd"><button class="back">‹</button><div class="ttl">Безопасность</div>${{
+  ok:   `<span class="pill ok">${ic('check')}В норме</span>`,
+  warn: `<span class="pill warn">${ic('shield', 'warn')}Защита отключена</span>`,
+  bad:  `<span class="pill bad">${ic('warn')}Протечка</span>` }[st]}</div>`;
+
+
+/* ═══ окно «Отопление» (тап по «котёл»): котёл, режим, зоны ═══ */
+const tg = on => `<span class="tg ${on ? 'on' : ''}"><i></i></span>`;
+const zr = (name, heat, on) => `<div class="zr"><span class="d ${heat ? 'h' : ''}"></span><span class="nm">${name}</span><span class="stt ${heat ? 'h' : ''}">${heat ? 'греет' : on ? 'ждёт' : 'выкл'}</span>${tg(on)}</div>`;
+const heating = () => `<div class="hd"><button class="back">‹</button><div class="ttl">Отопление</div><span class="pill heat">${ic('flame')}Греет</span></div>
+  <div class="body"><div class="sf">
+    <div class="cx"><div class="rowx">${ic('boiler')}<span>Котёл</span>${tg(true)}</div>
+      <div class="rowx">${ic('clock')}<span>Режим</span><b>AUTO ›</b></div></div>
+    <div class="cx"><div class="h"><h3>ЗОНЫ</h3></div>${zr('Кухня', false, true)}${zr('Тёплый пол', true, true)}${zr('Олеся', false, true)}${zr('Спальня', false, true)}${zr('Дима', false, true)}</div>
+    <div class="sfhint">Переключатель — термостат зоны вкл/выкл</div></div></div>`;
+
+/* ═══ экраны ═══ */
+const screens = [];
+
+// 1. запрос тепла + котёл греет
+screens.push(frame(
+  header({ prev: 'Коридор', room: 'Кухня', next: 'Спальня' }) +
+  `<div class="body">${dial({ t: 22.5, cur: 21.4, heat: true, boiler: 'on', trend: 'up' })}${modes('Авто')}</div>` + quick({ vac: 'run' }),
+  '1 · Главный: панель просит тепло (🔥 + свечение), котёл греет. Крупно — уставка, мелко — температура в комнате'));
+
+// 2. запроса нет, котёл греет по другим термостатам
+screens.push(frame(
+  header({ prev: 'Коридор', room: 'Кухня', next: 'Спальня', safe: 'warn' }) +
+  `<div class="body">${dial({ t: 22.5, cur: 23.1, heat: false, boiler: 'other', trend: 'down' })}${modes('Авто')}</div>` + quick({ light: 'off' }),
+  '2 · Покой: у этой панели запроса нет, но котёл работает по другим термостатам — свечения нет; щит оранжевый: защита в Туалете выключена'));
+
+// 3. редактирование уставки
+screens.push(frame(
+  header({ prev: 'Коридор', room: 'Кухня', next: 'Спальня' }) +
+  `<div class="body">${dial({ t: 23.0, cur: 21.4, heat: true, boiler: 'on', edit: true })}<div class="hint">${ic('clock')}Применится через 1 с · шаг 0.5° · 5…35 °C</div></div>` + quick({ vac: 'run' }),
+  '3 · Правка уставки (−/+ или тянуть дугу): тот же экран, ручка крупнее, кнопки подсвечены, отправка через 1 с'));
+
+// 4. протечка — тревога в шапке, дайял не перекрыт
+screens.push(frame(
+  header({ alarm: 'Протечка: Ванная' }) +
+  `<div class="body">${dial({ t: 22.5, cur: 21.4, heat: true, boiler: 'on', trend: 'up' })}${modes('Авто')}</div>` + quick({ vac: 'run' }),
+  '4 · Тревога по протечке: красная шапка вместо переключателя комнат, дайял не закрыт; «Скрыть» до новой тревоги'));
+
+// 5. Коридор: уборка. Чистит → Пауза · Домой · Стоп; на паузе → Продолжить (vacuum.start) · Домой · Стоп
+const rc = (t, cls = '', mark = '') => `<div class="rc ${cls}">${mark}${t}</div>`;
+const ck = ic('check');
+const cleanScreen = (paused, label) => frame(
+  header({ prev: '', room: 'Коридор', next: 'Кухня' }) +
+  `<div class="body"><div class="vtop">
+      <div class="vring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#232A38" stroke-width="11"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="${paused ? '#E0B020' : '#2FBF60'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(0.78 * 326.7).toFixed(0)} 327" transform="rotate(-90 60 60)"/></svg>
+        <div class="in"><div class="pct">78%</div>${ic('batt', paused ? 'warn' : 'ok')}</div></div>
+      <div class="vinfo"><div class="vst"><span class="dot ${paused ? 'static yel' : ''}"></span>${paused ? 'Пауза' : 'Чистит…'}</div>
+        <div class="vsub">Спальня · сегмент 16</div><div class="vsub">Roborock S5 Max</div>
+        <div class="vchips"><span>${ic('clock')}18 мин</span><span>${ic('area')}12 м²</span></div></div></div>
+    <div class="rg">${rc('Спальня', (paused ? 'pau' : 'act') + ' lock')}${rc('Кухня', 'sel lock')}${rc('Ванная', 'lock')}${rc('Туалет', 'lock')}
+      ${rc('У Димы', 'done lock', ck)}${rc('У Олеси', 'lock')}${rc('Коридор', 'lock')}${rc('Все', 'all lock')}</div>
+    <div class="vb">${paused ? `<button class="cont">${ic('play')}Продолжить</button>` : `<button class="pa">${ic('pause', 'f')}Пауза</button>`}<button class="dock">${ic('home')}Домой</button><button class="stop">${ic('stop')}Стоп</button></div></div>` +
+  quick({ room: 'hall', vac: paused ? 'pause' : 'run' }), label);
+screens.push(cleanScreen(false, '5 · Тайл Коридора (термостата нет): уборка идёт — ✓ готово / зелёная — сейчас / синяя — в очереди; кнопки: Пауза · Домой · Стоп'));
+screens.push(cleanScreen(true, '5б · Пылесос на паузе: жёлтый статус, «Продолжить» (vacuum.start) · Домой · Стоп; 🌀 в quick-панели тоже жёлтая'));
+
+// 6. Коридор: пылесос на базе. Пустой выбор + «Пуск» = убрать везде; выбраны комнаты = «Пуск (N)»
+const ROOMS = ['Спальня', 'Кухня', 'Ванная', 'Туалет', 'У Димы', 'У Олеси', 'Коридор'];
+const idleScreen = (sel, label) => frame(
+  header({ prev: '', room: 'Коридор', next: 'Кухня' }) +
+  `<div class="body"><div class="vtop">
+      <div class="vring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#232A38" stroke-width="11"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#2FBF60" stroke-width="11" stroke-linecap="round" stroke-dasharray="326 327" transform="rotate(-90 60 60)"/></svg>
+        <div class="in"><div class="pct">100%</div>${ic('batt', 'ok')}</div></div>
+      <div class="vinfo"><div class="vst"><span class="dot static"></span>На базе</div>
+        <div class="vsub">Roborock S5 Max</div><div class="vsub">Последняя уборка:</div>
+        <div class="vchips"><span>${ic('clock')}18 мин</span><span>${ic('area')}12 м²</span></div></div></div>
+    <div class="rg">${ROOMS.map(r => sel.includes(r) ? rc(r, 'sel', ck) : rc(r)).join('')}${sel.length === ROOMS.length ? rc('Все', 'sel', ck) : rc('Все', 'all')}</div>
+    <div class="vb"><button class="dock dis">${ic('home')}Домой</button><button class="go">${ic('play')}${sel.length && sel.length < ROOMS.length ? 'Пуск (' + sel.length + ')' : 'Убрать везде'}</button></div></div>` +
+  quick({ room: 'hall', vac: 'idle' }), label);
+screens.push(idleScreen(['Спальня', 'У Димы'], '6 · Коридор, пылесос на базе: выбраны комнаты — «Пуск (2)»; «Все» отмечает все комнаты, повторный тап снимает'));
+screens.push(idleScreen([], '6б · Ничего не выбрано — «Убрать везде»: пуск без выбора (или с «Все») запускает уборку всей квартиры'));
+
+// 7. автономный режим: нет HA
+screens.push(frame(
+  header({ prev: 'Коридор', room: 'Кухня', next: 'Спальня', wifi: 'warn', ha: 'off' }) +
+  `<div class="body">${dial({ t: 22.5, cur: 21.4, heat: true, boiler: 'na', trend: 'up' })}${modes('Авто')}</div>` +
+  `<div class="quick" style="padding:0"><div class="strip">${ic('wifioff')}<span>Нет связи с Home Assistant — термостат работает автономно</span><button>Wi-Fi</button></div></div>`,
+  '7 · Автономный режим: SHT41, реле и расписание работают локально; плашка вместо quick-панели ведёт в настройки Wi-Fi'));
+
+// 8. шторка настроек (свайп вниз от шапки)
+screens.push(frame(
+  header({ prev: 'Коридор', room: 'Кухня', next: 'Спальня' }) +
+  `<div class="body">${dial({ t: 22.5, cur: 21.4, heat: true, boiler: 'on', trend: 'up' })}${modes('Авто')}</div>` + quick({ vac: 'run' }),
+  '8 · Шторка настроек (свайп вниз): Wi-Fi, яркость, блокировка касаний на 30 с (протереть экран), ночной режим',
+  `<div class="dimmer"></div><div class="shade"><div class="grab"></div>
+    <div class="r">${ic('wifi', 'ok')}<div class="tx"><div class="a">Home_5G</div><div class="b">−58 дБм · 192.168.1.47</div></div><button>Сменить</button></div>
+    <div class="r">${ic('sun')}<div class="slider"><i></i><b></b></div><span style="width:44px;text-align:right;font-size:15px">70%</span></div>
+    <div class="tiles"><div class="tile">${ic('lock')}Блок. 30 с</div><div class="tile">${ic('moon')}Ночной</div><div class="tile">${ic('power')}Перезагрузка</div></div>
+    <div class="foot">Панель · прошивка и OTA · HA: подключён</div></div>`));
+
+
+// 9. окно «Безопасность»
+screens.push(frame(sfHeader('warn') + safety({ off: 'Туалет' }),
+  '9 · Тап по щиту → «Безопасность»: краны, защита по зонам (тап = вкл/выкл; «Туалет» выключен → щит оранжевый), «Сброс тревоги», воздух: CO и метан'));
+// 10. тревога по угарному газу
+screens.push(frame(header({ alarm: 'Угарный газ · Кухня', icon: 'warn' }) + safety({ co: 85, coBad: true }),
+  '10 · Тревога CO: красная шапка на любом экране, тап по «Скрыть» до новой тревоги'));
+// 11. после протечки: краны закрыты автоматически, открыть — только удержанием 2 с
+screens.push(frame(sfHeader('bad') + safety({ leak: 'Ванная', hold: 0.6 }),
+  '11 · После протечки: краны закрыты, зона красная. «Открыть воду» — только удержанием 2 с (после сброса датчиков, чтобы не открыть случайно)'));
+// 12. окно «Отопление»
+screens.push(frame(heating(), '12 · Тап по «котёл» → «Отопление»: котёл (вкл/выкл), режим (select), зоны — «греет сейчас» и вкл/выкл термостата зоны'));
+
+document.getElementById('row').innerHTML = screens.join('');
+</script>
+</body>
+</html>
